@@ -1,6 +1,6 @@
 # Daly’s portfolio
 
-The public site uses the approved Olive editorial identity, custom `daly.` wordmark, and Hanken Grotesk. The authenticated admin publishes validated JSON through GitHub. See the [architecture and content guide](docs/portfolio-architecture.md) for the public sections, featured projects, media, and motion tooling.
+The public site uses the approved Olive editorial identity, custom `daly.` wordmark, and Hanken Grotesk. The authenticated admin publishes validated JSON through GitHub. See the [architecture and content guide](docs/portfolio-architecture.md) for the public sections, featured projects, and media.
 
 ## Prerequisites
 
@@ -154,4 +154,4 @@ All runtime dependencies were updated to the registry's stable releases as of Oc
 
 Admin endpoints now verify signed sessions independently, enforce a 24-hour expiry, and validate content before publishing. Production editors read the current GitHub file and carry its revision through saves, preventing failed deployments or simultaneous edits from silently overwriting newer content. Existing sessions are invalidated by this update; log in again after deployment using the same `ADMIN_PASSWORD`.
 
-See the [maintenance evidence and verification record](docs/superpowers/plans/2026-10-24-build-security.md) for the deployment logs, changes, and test results. Changes become live after this branch is merged and Vercel successfully deploys the resulting commit.
+Changes become live after this branch is merged and Vercel successfully deploys the resulting commit.

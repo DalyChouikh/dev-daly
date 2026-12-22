@@ -18,7 +18,6 @@ DESIGN.md
 .superpowers/
 .taste-skill/
 .worktrees/
-docs/motion/
 test-results/
 playwright-report/
 .env*

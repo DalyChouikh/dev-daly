@@ -36,10 +36,7 @@ The signed-session, route authorization, schema validation, and optimistic GitHu
 
 `/api/contact` remains the delivery service. Browser tests intercept successful and failed delivery responses, so they verify UI behavior without sending email. Real delivery requires the provider credentials described in the root README.
 
-## Motion studies
-
-`docs/motion/olive/` holds standalone Hyperframes and Remotion studies. Their dependencies, preview commands, and validation evidence belong to those isolated packages. They are excluded from the application TypeScript and ESLint projects and are not shipped in the website’s JavaScript. The website uses native CSS and Web Animations for its interactive motion.
 
 ## Verification
 
-Run `bun run typecheck`, `bun run lint`, `bun test tests`, `bun run build`, and `bun run test:e2e`. The browser suite covers the published content, complete archive details, desktop/tablet/phone layouts, navigation, contact outcomes, video playback/seeking, no-JavaScript rendering, and the existing admin security workflow. Run `bun audit` for the application dependency tree. Motion packages have their own commands and lockfiles.
+Run `bun run typecheck`, `bun run lint`, `bun test tests`, `bun run build`, and `bun run test:e2e`. The browser suite covers the published content, complete archive details, desktop/tablet/phone layouts, navigation, contact outcomes, video playback/seeking, no-JavaScript rendering, and the existing admin security workflow. Run `bun audit` for the application dependency tree.
