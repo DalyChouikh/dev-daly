@@ -1,5 +1,5 @@
 import type { Certification, Community, Education, Language } from "@/lib/content";
-import { formatPeriod, listInWords, newestFirst } from "@/lib/portfolio";
+import { formatPeriod, insideSentence, listInWords, newestFirst } from "@/lib/portfolio";
 
 interface BackgroundProps {
   heading: string;
@@ -57,7 +57,7 @@ export function Background({ heading, education, community, certifications, lang
             <ul>
               {languages.map(({ name, proficiency }) => (
                 <li key={name}>
-                  {name}, {proficiency.toLowerCase()}
+                  {name}, {insideSentence(proficiency)}
                 </li>
               ))}
             </ul>

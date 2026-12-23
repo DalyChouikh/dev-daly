@@ -1,7 +1,7 @@
 import { describe, expect, setSystemTime, test } from "bun:test";
 import { type Content, ContentSchema, type Project, type RoomProject } from "@/lib/content";
 import { getContent } from "@/lib/data";
-import { formatPeriod, getListedProjects, getRoomProjects, listInWords, newestFirst, signatureOf } from "@/lib/portfolio";
+import { formatPeriod, getListedProjects, getRoomProjects, insideSentence, listInWords, newestFirst, signatureOf } from "@/lib/portfolio";
 import { ROOM_SPOTS } from "@/lib/world/catalogue";
 
 const content = getContent();
@@ -91,6 +91,7 @@ describe("plain wording", () => {
 
   test("writes lists and the signature as sentences", () => {
     expect(listInWords(["Go", "React", "PostgreSQL"])).toBe("Go, React and PostgreSQL");
+    expect(["Native", "Intermediate (B1)", "B2"].map(insideSentence)).toEqual(["native", "intermediate (B1)", "B2"]);
     expect(signatureOf({ displayName: "Daly Chouikh", title: "Software & AI Engineer", location: "Monastir, Tunisia" })).toBe(
       "Daly Chouikh, Software and AI engineer in Monastir, Tunisia",
     );
