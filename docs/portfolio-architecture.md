@@ -69,10 +69,10 @@ If a section changed on GitHub after the draft began, nothing is overwritten: th
 
 ### Writing with AI
 
-With `GEMINI_API_KEY` or `OPENROUTER_API_KEY` set, text fields that have an `improve` purpose offer other wordings, and a project can be written from its README and a few notes. Nothing changes until a suggestion is chosen.
+With `OPENROUTER_API_KEY` set, text fields that have an `improve` purpose offer other wordings, and a project can be written from its README and a few notes. Nothing changes until a suggestion is chosen.
 
-- `lib/admin/model.ts` has the list of services and models, in the order they are tried: Google's free plan, then OpenRouter, which is paid. It only accepts an answer in the given shape. To move to a newer model, change its name there.
-- Every suggestion says which model wrote it, and why an earlier one could not.
+- `lib/admin/model.ts` talks to OpenRouter: one function that asks a question and only accepts an answer in the given shape. It lists the models in the order they are tried. To move to a newer one, change its name there.
+- OpenRouter uses the Google key saved in its settings first, which is free until Google's limit, and then its own credit. Every suggestion says which model wrote it and which of the two was used.
 - Google may use what it receives on the free plan to improve its products, and people may read it. Only send texts that are meant for the site.
 - `lib/admin/writer.ts` has the jobs and the rules. The current project texts are sent along as examples of the voice, so the suggestions follow the site as it changes.
 - Numbers that are not in the text, the notes or the README are marked, because models make them up.

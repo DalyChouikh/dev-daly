@@ -4,7 +4,7 @@ import { checkNumbers, type ProjectSuggestions, readableReadme, type TextSuggest
 import { createAdminSession } from "@/lib/auth";
 import { getContent } from "@/lib/data";
 
-const ENVIRONMENT = { ADMIN_PASSWORD: "test password", GITHUB_TOKEN: "github-token", GITHUB_REPO_OWNER: "owner", GITHUB_REPO_NAME: "repository", GEMINI_API_KEY: "google-key", OPENROUTER_API_KEY: "openrouter-key" };
+const ENVIRONMENT = { ADMIN_PASSWORD: "test password", GITHUB_TOKEN: "github-token", GITHUB_REPO_OWNER: "owner", GITHUB_REPO_NAME: "repository", OPENROUTER_API_KEY: "openrouter-key" };
 const original = Object.fromEntries(Object.keys(ENVIRONMENT).map((key) => [key, process.env[key]]));
 
 const README = `# Gestura
@@ -16,26 +16,24 @@ npm install 99
 \`\`\``;
 
 interface AskedModel {
-  model: string;
+  models: string[];
   messages: { role: string; content: string }[];
   response_format: { json_schema: { schema: { properties: Record<string, object> } } };
 }
 
 let asked: AskedModel[] = [];
 
-/** GitHub answers with one repository, and the models with the given answer. Each model can have its own status. */
-function startServices(answer: object | string, status: number | Record<string, number> = 200) {
+/** GitHub answers with one repository, and the model with the given answer. */
+function startServices(answer: object | string, status = 200, usage?: object) {
   asked = [];
   spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
       async (input: string | URL | Request, options?: RequestInit) => {
         const url = String(input);
         if (url.endsWith("/chat/completions")) {
-          const request: AskedModel = JSON.parse(String(options?.body));
-          asked.push(request);
+          asked.push(JSON.parse(String(options?.body)));
           const content = typeof answer === "string" ? answer : JSON.stringify(answer);
-          const code = typeof status === "number" ? status : (status[request.model] ?? 200);
-          return code === 200 ? Response.json({ choices: [{ message: { content } }] }) : new Response(null, { status: code });
+          return status === 200 ? Response.json({ model: "google/gemini-helium", choices: [{ message: { content } }], usage }) : new Response(null, { status });
         }
         if (url.endsWith("/readme")) return new Response(README);
         return Response.json({ name: "gestura", description: "Hand signs", created_at: "2026-01-02", language: "Python", topics: ["opencv"], homepage: null });
@@ -71,7 +69,6 @@ describe("asking for texts", () => {
     expect((await send({ ...text, text: "x".repeat(5000) })).status).toBe(400);
     expect((await send({ ...project, githubUrl: "https://elsewhere.test/a/b" })).status).toBe(400);
     expect((await (await send({ ...project, githubUrl: "", notes: " " })).json()).error).toContain("nothing to write about");
-    delete process.env.GEMINI_API_KEY;
     delete process.env.OPENROUTER_API_KEY;
     expect((await send(text)).status).toBe(503);
     expect(asked).toHaveLength(0);
@@ -79,14 +76,13 @@ describe("asking for texts", () => {
 
   test("offers other wordings, and marks numbers that Daly never wrote", async () => {
     startServices({ options: ["12 signs.", " 40 signs for 1,000 people. "] });
-    const { options, note }: TextSuggestions = await (await send(text)).json();
+    const { options }: TextSuggestions = await (await send(text)).json();
     expect(options).toEqual([
       { text: "12 signs.", unknownNumbers: [] },
       { text: "40 signs for 1,000 people.", unknownNumbers: ["40", "1000"] },
     ]);
-    expect(note).toBe("Written by gemini-helium on Google.");
-    expect(asked).toHaveLength(1);
-    const [{ messages }] = asked;
+    const [{ models, messages }] = asked;
+    expect(models[0]).toBe("google/gemini-helium");
     expect(messages[0].content).toContain(getContent().projects[0].summary);
     expect(messages[1].content).toContain("It has 12 signs.");
     expect(messages[1].content).toContain("- An older idea");
@@ -119,24 +115,21 @@ describe("asking for texts", () => {
     expect(asked[0].response_format.json_schema.schema.properties).not.toHaveProperty("labels");
   });
 
-  test("uses the next model when one cannot answer, and says so", async () => {
-    startServices({ options: ["Short."] }, { "gemini-helium": 429, "gemini-3.5-flash-lite": 500 });
+  test.each([
+    [{ is_byok: true }, "Written by gemini-helium, with your own Google key."],
+    [{ is_byok: false }, "Written by gemini-helium, paid from your OpenRouter credit."],
+    [undefined, "Written by gemini-helium."],
+    [{ cost: 0 }, "Written by gemini-helium."],
+  ])("says who wrote it and who paid", async (usage, expected) => {
+    startServices({ options: ["Short."] }, 200, usage);
     const { note }: TextSuggestions = await (await send(text)).json();
-    expect(asked.map(({ model }) => model)).toEqual(["gemini-helium", "gemini-3.5-flash-lite", "google/gemini-3.1-flash-lite"]);
-    expect(note).toBe("The limit on Google is reached for now. Google could not answer (error 500). Written by google/gemini-3.1-flash-lite on OpenRouter.");
-  });
-
-  test("only uses the services that have a key", async () => {
-    startServices({ options: ["Short."] });
-    delete process.env.GEMINI_API_KEY;
-    expect((await send(text)).status).toBe(200);
-    expect(asked.map(({ model }) => model)).toEqual(["google/gemini-3.1-flash-lite"]);
+    expect(note).toBe(expected);
   });
 
   test.each([
     [401, "refused the key"],
     [402, "no credit"],
-    [429, "limit on Google is reached"],
+    [429, "limit is reached"],
     [500, "error 500"],
   ])("explains answer %d", async (status, words) => {
     startServices({}, status);
@@ -144,13 +137,12 @@ describe("asking for texts", () => {
     expect(response.status).toBe(502);
     const { error }: { error: string } = await response.json();
     expect(error).toContain(words);
-    expect(error).not.toContain(ENVIRONMENT.GEMINI_API_KEY);
     expect(error).not.toContain(ENVIRONMENT.OPENROUTER_API_KEY);
   });
 
   test.each(["not json", { something: "else" }])("does not show an answer in the wrong shape", async (answer) => {
     startServices(answer);
-    expect((await (await send(text)).json()).error).toBe("The answer from Google was not usable. The answer from OpenRouter was not usable. Try again in a minute.");
+    expect((await (await send(text)).json()).error).toBe("The answer was not usable. Try again.");
   });
 });
 

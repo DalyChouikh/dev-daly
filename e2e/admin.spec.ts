@@ -177,7 +177,7 @@ test("AI suggests other wordings, and only the chosen one is used", async ({ pag
   await page.route("**/api/admin/write", (route) => {
     requests.push(route.request().postDataJSON());
     return route.fulfill({
-      json: { options: [{ text: `Idea ${requests.length}`, unknownNumbers: [] }, { text: "Used by 900 people", unknownNumbers: ["900"] }], note: "Written by gemini-helium on Google." },
+      json: { options: [{ text: `Idea ${requests.length}`, unknownNumbers: [] }, { text: "Used by 900 people", unknownNumbers: ["900"] }], note: "Written by gemini-helium, with your own Google key." },
     });
   });
   await signIn(page, "/admin/contact");
@@ -191,7 +191,7 @@ test("AI suggests other wordings, and only the chosen one is used", async ({ pag
   await expect(invitation).toHaveValue("Idea 1");
   await button(page, "Make it shorter").click();
   await expect(page.getByText("Idea 2")).toBeVisible();
-  await expect(page.getByText("Written by gemini-helium on Google.")).toBeVisible();
+  await expect(page.getByText("Written by gemini-helium, with your own Google key.")).toBeVisible();
   expect(requests.map(({ earlier }) => earlier)).toEqual([[], ["Idea 1", "Used by 900 people"]]);
   await button(page, "Put my text back").click();
   await expect(invitation).toHaveValue(before);
@@ -201,14 +201,14 @@ test("AI writes a project from its code and notes, part by part", async ({ page 
   let answers = 0;
   await page.route("**/api/admin/write", (route) => {
     answers += 1;
-    if (answers === 1) return route.fulfill({ status: 502, json: { error: "The limit on Google is reached for now. Try again in a minute." } });
+    if (answers === 1) return route.fulfill({ status: 502, json: { error: "The limit is reached for now. Try again in a minute." } });
     const label = (text: string) => ({ text, unknownNumbers: [] });
     return route.fulfill({
       json: {
         summaries: [label("A whiteboard for two computers.")],
         madeWith: ["Java", "PostgreSQL"],
         labels: { left: label("You draw here"), right: label("They see it there"), wire: label("Java RMI in between") },
-        note: "Written by gemini-helium on Google.",
+        note: "Written by gemini-helium, with your own Google key.",
       },
     });
   });
@@ -216,7 +216,7 @@ test("AI writes a project from its code and notes, part by part", async ({ page 
   await page.getByText("Write with AI").click();
   await page.getByLabel("What should it know?").fill("I built it for a course.");
   await button(page, "Suggest texts").click();
-  await expect(page.getByText("The limit on Google is reached for now.")).toBeVisible();
+  await expect(page.getByText("The limit is reached for now.")).toBeVisible();
   await button(page, "Suggest texts").click();
   await page.getByRole("listitem").filter({ hasText: "A whiteboard for two computers." }).getByRole("button", { name: "Use this" }).click();
   await expect(page.getByLabel("What it is", { exact: true })).toHaveValue("A whiteboard for two computers.");

@@ -41,11 +41,10 @@ Create `.env.local` using the variables below. Keep its credentials out of Git.
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `ADMIN_PASSWORD` | Yes | Password for `/admin` panel access |
-| `GITHUB_TOKEN` | For production admin | Token for reading current content and committing updates |
+| `GITHUB_TOKEN` | For production admin | Fine-grained token for this repository only, with "Contents: Read and write" |
 | `GITHUB_REPO_OWNER` | For production admin | Your GitHub username |
 | `GITHUB_REPO_NAME` | For production admin | This repo name |
-| `GEMINI_API_KEY` | No | Turns on "Write with AI" and "Improve" in the admin, on Google's free plan. Create it at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
-| `OPENROUTER_API_KEY` | No | The paid backup for the same help, when Google cannot answer |
+| `OPENROUTER_API_KEY` | No | Turns on "Write with AI" and "Improve" in the admin. With a Google AI Studio key saved in OpenRouter (Settings, BYOK), it runs on Google's free plan |
 | `EMAIL_PROVIDER` | No | `mailhog` (dev) / `resend` / `gmail` |
 | `CONTACT_EMAIL` | No | Where contact form submissions go |
 | `RESEND_API_KEY` | No | Required if `EMAIL_PROVIDER=resend` |
