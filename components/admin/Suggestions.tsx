@@ -84,6 +84,7 @@ export function ImproveText({ purpose, text, onUse }: ImproveTextProps) {
         {isUnchanged ? <p className="hint">Nothing to fix.</p> : null}
       </div>
       {result && !isUnchanged ? <SuggestionList suggestions={result.options} current={text} onUse={onUse} /> : null}
+      {result ? <p className="hint">{result.note}</p> : null}
     </div>
   );
 }

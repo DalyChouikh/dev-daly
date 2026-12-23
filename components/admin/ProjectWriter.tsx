@@ -62,7 +62,8 @@ export function ProjectWriter({ project, onChange }: ProjectWriterProps) {
       <div className="field">
         <label htmlFor="writer-notes">What should it know?</label>
         <p className="hint" id="writer-notes-hint">
-          {project.githubUrl ? "It reads the README of your code. Add what is not in there: who uses it, what was hard, what you did yourself." : "Add a link to the code below, or write a few notes here."}
+          {project.githubUrl ? "It reads the README of your code. Add what is not in there: who uses it, what was hard, what you did yourself." : "Add a link to the code below, or write a few notes here."}{" "}
+          Google may read what you send on its free plan, so leave out anything private.
         </p>
         <textarea id="writer-notes" aria-describedby="writer-notes-hint" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
       </div>
@@ -86,6 +87,7 @@ export function ProjectWriter({ project, onChange }: ProjectWriterProps) {
               onUse={() => onChange({ ...project, room: { ...project.room, labels: Object.fromEntries(Object.entries(fittingLabels).map(([part, { text }]) => [part, text])) } })}
             />
           ) : null}
+          <p className="hint">{result.note}</p>
         </>
       ) : null}
     </details>

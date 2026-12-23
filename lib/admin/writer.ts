@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type RepositoryFacts, readReadme, readRepository } from "@/lib/admin/github";
-import { askModel } from "@/lib/admin/openrouter";
+import { askModel } from "@/lib/admin/model";
 import { getContent } from "@/lib/data";
 import { ROOM_OBJECT_IDS, ROOM_OBJECTS, type RoomObjectId } from "@/lib/world/catalogue";
 
@@ -47,12 +47,16 @@ export interface Suggestion {
 
 export interface TextSuggestions {
   options: Suggestion[];
+  /** Who wrote it. */
+  note: string;
 }
 
 export interface ProjectSuggestions {
   summaries: Suggestion[];
   madeWith: string[];
   labels: Record<string, Suggestion> | null;
+  /** Who wrote it. */
+  note: string;
 }
 
 /** The current texts show the model how Daly sounds. */
@@ -101,12 +105,12 @@ const avoid = (earlier: readonly string[]) => (earlier.length > 0 ? `\n\nHe alre
 /** Suggests other wordings for one text. */
 async function suggestText({ goal, purpose, text, earlier }: Extract<WritingRequest, { task: "text" }>): Promise<TextSuggestions> {
   const isList = text.includes("\n");
-  const { options } = await askModel({
+  const { answer, note } = await askModel({
     rules: rules(),
     question: `This text is for: ${purpose}\n\n<material>\n${text}\n</material>\n\n${GOALS[goal]}${isList ? " It is a list. Keep one point per line and the same number of lines in every option." : ""}${avoid(earlier)}`,
     shape: z.object({ options: z.array(z.string()) }),
   });
-  return { options: options.map((option) => checkNumbers(option.trim(), `${text}\n${purpose}`)) };
+  return { options: answer.options.map((option) => checkNumbers(option.trim(), `${text}\n${purpose}`)), note };
 }
 
 const describeRepository = ({ description, tools }: RepositoryFacts, readme: string) =>
@@ -126,7 +130,7 @@ async function suggestProject({ name, githubUrl, notes, object, earlier }: Extra
   if (!githubUrl && !notes.trim()) throw new Error("There is nothing to write about yet. Add a link to the code, or a few notes.");
   const material = [`Project: ${name}`, notes.trim() && `Notes from Daly, which count more than anything else:\n${notes.trim()}`, await readMaterial(githubUrl)].filter(Boolean).join("\n\n");
   const labels = object ? labelsShape(object) : null;
-  const { summaries, madeWith, ...rest } = await askModel({
+  const { answer, note } = await askModel({
     rules: rules(),
     question: `<material>\n${material}\n</material>
 
@@ -137,11 +141,13 @@ Write for this project:
     }${avoid(earlier)}`,
     shape: z.object({ summaries: z.array(z.string()), madeWith: z.array(z.string()), ...(labels ? { labels } : {}) }),
   });
+  const { summaries, madeWith, ...rest } = answer;
   const written = "labels" in rest && labels ? labels.parse(rest.labels) : null;
   return {
     summaries: summaries.map((summary) => checkNumbers(summary.trim(), material)),
     madeWith,
     labels: written && Object.fromEntries(Object.entries(written).map(([part, label]) => [part, checkNumbers(label.trim(), material)])),
+    note,
   };
 }
 

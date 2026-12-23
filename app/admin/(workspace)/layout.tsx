@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { DraftProvider } from "@/components/admin/DraftProvider";
 import { Workspace } from "@/components/admin/Workspace";
 import { Notice } from "@/components/layout/Notice";
-import { canWrite } from "@/lib/admin/openrouter";
+import { canWrite } from "@/lib/admin/model";
 import { type ContentStore, getContentStore, type Published } from "@/lib/admin/store";
 import { ADMIN_COOKIE_NAME, isValidAdminSession } from "@/lib/auth";
 import "../admin.css";
