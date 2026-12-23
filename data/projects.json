@@ -512,20 +512,5 @@
     "githubUrl": "https://github.com/DalyChouikh/todo-app",
     "liveUrl": "",
     "place": "list"
-  },
-  {
-    "id": "gestura",
-    "name": "Gestura",
-    "summary": "Control your Windows PC with hand gestures and a webcam. Pinch your thumb and index finger to click, or hold a fist to pause.",
-    "madeWith": [
-      "Python",
-      "MediaPipe",
-      "PySide6",
-      "OpenCV"
-    ],
-    "year": "2026",
-    "githubUrl": "https://github.com/DalyChouikh/gestura",
-    "liveUrl": "",
-    "place": "hidden"
   }
 ]
