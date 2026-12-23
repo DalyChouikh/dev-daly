@@ -104,6 +104,14 @@ describe("asking for texts", () => {
     expect(response_format.json_schema.schema.properties.labels).toMatchObject({ required: ["left", "right", "wire"], additionalProperties: false });
   });
 
+  test("learns the voice from the other projects, not from the one it writes about", async () => {
+    const [first, second] = getContent().projects;
+    startServices({ summaries: ["Something new."], madeWith: ["Go"] });
+    await send({ ...project, name: first.name, object: null });
+    expect(asked[0].messages[0].content).not.toContain(first.summary);
+    expect(asked[0].messages[0].content).toContain(second.summary);
+  });
+
   test("a project outside the room gets no labels", async () => {
     startServices({ summaries: ["Hand signs."], madeWith: ["Python"] });
     const suggestions: ProjectSuggestions = await (await send({ ...project, object: null })).json();

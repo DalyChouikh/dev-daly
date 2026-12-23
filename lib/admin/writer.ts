@@ -59,20 +59,24 @@ export interface ProjectSuggestions {
   note: string;
 }
 
-/** The current texts show the model how Daly sounds. */
-const voiceSamples = () =>
+const VOICE_SAMPLES = 6;
+
+/** The current texts show the model how Daly sounds. A project is no example for itself, or its text would come back. */
+const voiceSamples = (writingAbout?: string) =>
   getContent()
-    .projects.slice(0, 4)
-    .map(({ summary }) => `- ${summary}`)
+    .projects.filter(({ name }) => name !== writingAbout)
+    .slice(0, VOICE_SAMPLES)
+    .map((project) => `- ${project.summary}${project.place === "room" ? `\n  Labels: ${Object.values(project.room.labels).join(" / ")}` : ""}`)
     .join("\n");
 
-const rules = () => `You help Daly, a software engineering student looking for an internship, with the texts of his portfolio. Recruiters read them.
+const rules = (writingAbout?: string) => `You help Daly, a software engineering student looking for an internship, with the texts of his portfolio. Recruiters read them.
 
 How he writes:
-${voiceSamples()}
+${voiceSamples(writingAbout)}
 
 Rules:
-- Plain words and short sentences. Say what the thing does before how it was made.
+- Plain words and short sentences, like his. Open with the thing itself or with what it does, and talk to the reader as "you".
+- Never write "application", "platform", "solution", "system", "users", "allows", "enables", "features" or "this project". Leave out the name of the project, because it stands above the text.
 - Only use facts from the material you are given. If something is not there, leave it out. Never add numbers, users, clients or results.
 - No advertising words such as powerful, seamless, robust, innovative, leverage, cutting-edge or passionate. No exclamation marks, no emojis, no dashes between parts of a sentence.
 - Write in English, as Daly, and only the text itself.
@@ -131,13 +135,13 @@ async function suggestProject({ name, githubUrl, notes, object, earlier }: Extra
   const material = [`Project: ${name}`, notes.trim() && `Notes from Daly, which count more than anything else:\n${notes.trim()}`, await readMaterial(githubUrl)].filter(Boolean).join("\n\n");
   const labels = object ? labelsShape(object) : null;
   const { answer, note } = await askModel({
-    rules: rules(),
+    rules: rules(name),
     question: `<material>\n${material}\n</material>
 
 Write for this project:
-- summaries: 3 different options of 1 or 2 sentences, 25 words at most. What is it, and what can someone do with it?
-- madeWith: the 2 to 5 tools that matter most, with their usual spelling.${
-      labels ? `\n- labels: a ${object} opens into parts, and each part shows a few words about how the project works. 2 to 6 words each, like "The queue lives in memory".` : ""
+- summaries: 3 options of 1 or 2 sentences, 25 words at most. What is it, and what can you do with it? Each option opens in another way and picks another detail.
+- madeWith: the 2 to 4 tools that matter most, with their usual spelling.${
+      labels ? `\n- labels: a ${object} opens into parts, and each part shows a few words about how the project works. 2 to 6 words each, in the style of his labels, and clear to someone who does not program.` : ""
     }${avoid(earlier)}`,
     shape: z.object({ summaries: z.array(z.string()), madeWith: z.array(z.string()), ...(labels ? { labels } : {}) }),
   });
