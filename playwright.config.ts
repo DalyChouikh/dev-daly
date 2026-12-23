@@ -21,6 +21,8 @@ export default defineConfig({
       ADMIN_PASSWORD: "portfolio-browser-test-password",
       // Publishing writes files here, so no test ever reaches GitHub.
       ADMIN_CONTENT_DIR: CONTENT_FOLDER,
+      // Shows the AI help. The tests answer its requests themselves.
+      OPENROUTER_API_KEY: "browser-tests-never-call-openrouter",
     },
   },
 });

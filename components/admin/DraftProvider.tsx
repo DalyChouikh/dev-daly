@@ -30,6 +30,8 @@ interface Draft {
 interface DraftContextValue {
   /** The branch changes go to, or null while developing. */
   branch: string | null;
+  /** Whether this deployment can write with AI. */
+  canWrite: boolean;
   base: Content;
   content: Content;
   files: Record<string, DraftFile>;
@@ -89,11 +91,12 @@ async function waitUntilLive(revision: string): Promise<boolean> {
 interface DraftProviderProps {
   published: Published;
   branch: string | null;
+  canWrite: boolean;
   children: ReactNode;
 }
 
 /** Holds everything that is not published yet, keeps it in this browser, and publishes it together. */
-export function DraftProvider({ published, branch, children }: DraftProviderProps) {
+export function DraftProvider({ published, branch, canWrite, children }: DraftProviderProps) {
   const [draft, setDraft] = useState(() => startDraft(published));
   const [loaded, setLoaded] = useState(false);
   const [generation, setGeneration] = useState(0);
@@ -219,6 +222,7 @@ export function DraftProvider({ published, branch, children }: DraftProviderProp
     <DraftContext
       value={{
         branch,
+        canWrite,
         base,
         content,
         files,

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { DraftProvider } from "@/components/admin/DraftProvider";
 import { Workspace } from "@/components/admin/Workspace";
 import { Notice } from "@/components/layout/Notice";
+import { canWrite } from "@/lib/admin/openrouter";
 import { type ContentStore, getContentStore, type Published } from "@/lib/admin/store";
 import { ADMIN_COOKIE_NAME, isValidAdminSession } from "@/lib/auth";
 import "../admin.css";
@@ -36,7 +37,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
     );
   }
   return (
-    <DraftProvider branch={opened.branch} published={opened.published}>
+    <DraftProvider canWrite={canWrite()} branch={opened.branch} published={opened.published}>
       <Workspace>{children}</Workspace>
     </DraftProvider>
   );

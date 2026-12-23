@@ -48,7 +48,7 @@ export function BackgroundScreen() {
             <TextField label="Your role" path={`${path}.role`} value={entry.role} onChange={(role) => change({ role })} />
             <PeriodField path={path} start={entry.start} end={entry.end} onChange={change} />
             <TextField label="Website" path={`${path}.organizationUrl`} type="url" hint="Leave empty if there is none." value={entry.organizationUrl} onChange={(organizationUrl) => change({ organizationUrl })} />
-            <LinesField label="What you did" path={`${path}.bullets`} value={entry.bullets} lines={3} onChange={(bullets) => change({ bullets })} />
+            <LinesField label="What you did" path={`${path}.bullets`} value={entry.bullets} lines={3} improve={`What he did as ${entry.role} at ${entry.organization}, as a list for recruiters.`} onChange={(bullets) => change({ bullets })} />
           </>
         )}
       </ItemList>

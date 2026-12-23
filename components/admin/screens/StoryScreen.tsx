@@ -37,13 +37,14 @@ export function StoryScreen() {
           <fieldset key={id} className="card" onFocus={() => setFocus({ kind: "scene", id })}>
             <legend>{SCENES[id]}</legend>
             {id === "intro" ? null : (
-              <TextField label="Title" path={`story.scenes.${id}.title`} value={title} lines={title.length > 45 ? 2 : undefined} onChange={(value) => change(id, { title: value })} />
+              <TextField label="Title" path={`story.scenes.${id}.title`} value={title} lines={title.length > 45 ? 2 : undefined} improve={`Big words on the screen while this shows: ${SCENES[id]}. Part of the story of how he got into computers.`} onChange={(value) => change(id, { title: value })} />
             )}
             <TextField
               label={id === "intro" ? "Introduction" : "Smaller text below, if any"}
               path={id === "intro" ? "story.scenes.intro.title" : `story.scenes.${id}.text`}
               value={text}
               lines={id === "intro" ? 4 : 2}
+              improve={`Smaller words on the screen while this shows: ${SCENES[id]}. Part of the story of how he got into computers.`}
               onChange={(value) => change(id, { text: value })}
             />
           </fieldset>

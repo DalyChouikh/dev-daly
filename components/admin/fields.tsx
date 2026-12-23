@@ -2,6 +2,7 @@
 
 import { type ReactNode, useId, useState } from "react";
 import { useDraft } from "@/components/admin/DraftProvider";
+import { ImproveText } from "@/components/admin/Suggestions";
 
 interface FieldProps {
   label: string;
@@ -25,10 +26,34 @@ function useField({ path, hint }: Pick<FieldProps, "path" | "hint">) {
   return { id, problem, control: { id, onBlur: touch, "aria-invalid": problem ? true : undefined, "aria-describedby": describedBy } as const };
 }
 
-function Field({ id, label, hint, problem, children }: Pick<FieldProps, "label" | "hint"> & { id: string; problem?: string; children: ReactNode }) {
+/** Lets a text field ask for other wordings. */
+interface Improvable {
+  /** What the text is for. With it, the field offers help from AI. */
+  improve?: string;
+}
+
+interface FieldFrameProps extends Pick<FieldProps, "label" | "hint"> {
+  id: string;
+  problem?: string;
+  /** The text, what it is for, and how to replace it. */
+  help?: { purpose: string; text: string; onUse: (text: string) => void };
+  children: ReactNode;
+}
+
+function Field({ id, label, hint, problem, help, children }: FieldFrameProps) {
+  const { canWrite } = useDraft();
+  const [improving, setImproving] = useState(false);
+  const canImprove = canWrite && help !== undefined && (improving || help.text.trim() !== "");
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <div className="field-top">
+        <label htmlFor={id}>{label}</label>
+        {canImprove ? (
+          <button type="button" className="quiet-button" aria-expanded={improving} aria-label={improving ? `Close the help for ${label}` : `Improve ${label}`} onClick={() => setImproving(!improving)}>
+            {improving ? "Done" : "Improve"}
+          </button>
+        ) : null}
+      </div>
       {hint ? (
         <p className="hint" id={`${id}-hint`}>
           {hint}
@@ -40,6 +65,7 @@ function Field({ id, label, hint, problem, children }: Pick<FieldProps, "label" 
           {problem}
         </p>
       ) : null}
+      {canImprove && improving ? <ImproveText {...help} /> : null}
     </div>
   );
 }
@@ -50,7 +76,7 @@ export function Problem({ path }: { path: string }) {
   return problem ? <p className="problem">{problem}</p> : null;
 }
 
-interface TextFieldProps extends FieldProps {
+interface TextFieldProps extends FieldProps, Improvable {
   value: string;
   onChange: (value: string) => void;
   type?: "text" | "url" | "email" | "tel";
@@ -59,10 +85,10 @@ interface TextFieldProps extends FieldProps {
   lines?: number;
 }
 
-export function TextField({ label, path, hint, value, onChange, type = "text", placeholder, lines }: TextFieldProps) {
+export function TextField({ label, path, hint, value, onChange, type = "text", placeholder, lines, improve }: TextFieldProps) {
   const { id, problem, control } = useField({ path, hint });
   return (
-    <Field id={id} label={label} hint={hint} problem={problem}>
+    <Field id={id} label={label} hint={hint} problem={problem} help={improve ? { purpose: improve, text: value, onUse: onChange } : undefined}>
       {lines ? (
         <textarea {...control} rows={lines} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
       ) : (
@@ -72,27 +98,28 @@ export function TextField({ label, path, hint, value, onChange, type = "text", p
   );
 }
 
-interface LinesFieldProps extends FieldProps {
+interface LinesFieldProps extends FieldProps, Improvable {
   value: readonly string[];
   onChange: (value: string[]) => void;
   lines: number;
 }
 
 /** A list of short texts, one per line. */
-export function LinesField({ label, path, hint = "One per line.", value, onChange, lines }: LinesFieldProps) {
+export function LinesField({ label, path, hint = "One per line.", value, onChange, lines, improve }: LinesFieldProps) {
   const { id, problem, control } = useField({ path, hint });
   // Keeps empty lines while typing. The content only gets the lines with words.
   const [text, setText] = useState(value.join("\n"));
+  const change = (next: string) => {
+    setText(next);
+    onChange(next.split("\n").filter((line) => line.trim()));
+  };
   return (
-    <Field id={id} label={label} hint={hint} problem={problem}>
+    <Field id={id} label={label} hint={hint} problem={problem} help={improve ? { purpose: improve, text, onUse: change } : undefined}>
       <textarea
         {...control}
         rows={Math.max(lines, value.length + 1)}
         value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-          onChange(event.target.value.split("\n").filter((line) => line.trim()));
-        }}
+        onChange={(event) => change(event.target.value)}
       />
     </Field>
   );

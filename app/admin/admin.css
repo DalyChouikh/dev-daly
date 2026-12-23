@@ -121,9 +121,20 @@
     gap: 4px;
     align-content: start;
 
-    & > label {
+    & label {
       font-weight: 600;
     }
+  }
+
+  & .field-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 26px;
+  }
+
+  & .field-top .quiet-button {
+    min-height: 26px;
   }
 
   & .hint {
@@ -417,6 +428,71 @@ fieldset.card {
   border: 2px solid var(--ink);
   border-radius: 14px;
   background: #fff3d1;
+}
+
+/* ---------------------------------------------------- help from AI */
+
+.writer {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #ece6fb;
+}
+
+.writer-card {
+  &:not([open]) {
+    padding-block: 12px;
+  }
+
+  &[open] summary {
+    margin-bottom: 14px;
+  }
+
+  & summary {
+    font: 700 17px/1.4 var(--display);
+    cursor: pointer;
+  }
+
+  &::details-content {
+    display: grid;
+    gap: 14px;
+    justify-items: start;
+  }
+
+  & .field,
+  & .suggestions {
+    width: 100%;
+  }
+
+  & h3 {
+    margin: 6px 0 -6px;
+  }
+}
+
+.suggestions {
+  display: grid;
+  gap: 8px;
+
+  & li {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    padding: 12px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+  }
+
+  & .button {
+    min-height: 34px;
+    font-size: 15px;
+  }
+}
+
+.suggestion {
+  white-space: pre-line;
 }
 
 /* ---------------------------------------------------- entries that open */

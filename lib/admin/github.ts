@@ -125,3 +125,13 @@ export async function readRepository(owner: string, name: string): Promise<Repos
     website: facts.homepage ?? "",
   };
 }
+
+/** The text of a repository's README, or nothing when it has none. */
+export async function readReadme(owner: string, name: string): Promise<string> {
+  try {
+    return await (await send(`/repos/${owner}/${name}/readme`, "read the README", { raw: true })).text();
+  } catch (error) {
+    if (error instanceof GitHubError && error.status === 404) return "";
+    throw error;
+  }
+}

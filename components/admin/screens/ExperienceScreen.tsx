@@ -35,8 +35,8 @@ export function ExperienceScreen() {
             <PeriodField path={path} start={entry.start} end={entry.end} onChange={change} />
             <TextField label="Where" path={`${path}.location`} hint="A city, or “Remote”." value={entry.location} onChange={(location) => change({ location })} />
             <TextField label="Company website" path={`${path}.companyUrl`} type="url" hint="Leave empty if there is none." value={entry.companyUrl} onChange={(companyUrl) => change({ companyUrl })} />
-            <TextField label="In one sentence" path={`${path}.summary`} hint="Stands above the details in bigger letters." value={entry.summary} lines={2} onChange={(summary) => change({ summary })} />
-            <LinesField label="What you did" path={`${path}.bullets`} value={entry.bullets} lines={5} onChange={(bullets) => change({ bullets })} />
+            <TextField label="In one sentence" path={`${path}.summary`} hint="Stands above the details in bigger letters." value={entry.summary} lines={2} improve={`One sentence that sums up his work as ${entry.title} at ${entry.company}.`} onChange={(summary) => change({ summary })} />
+            <LinesField label="What you did" path={`${path}.bullets`} value={entry.bullets} lines={5} improve={`What he did as ${entry.title} at ${entry.company}, as a list for recruiters.`} onChange={(bullets) => change({ bullets })} />
           </>
         )}
       </ItemList>

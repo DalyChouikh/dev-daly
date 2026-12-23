@@ -67,6 +67,14 @@ The music in the Delify clip is licensed under CC BY 4.0, which asks for visible
 
 If a section changed on GitHub after the draft began, nothing is overwritten: the server answers with the newer content, the draft moves on top of it, and the admin asks which version to keep.
 
+### Writing with AI
+
+With `OPENROUTER_API_KEY` set, text fields that have an `improve` purpose offer other wordings, and a project can be written from its README and a few notes. Nothing changes until a suggestion is chosen.
+
+- `lib/admin/openrouter.ts` talks to OpenRouter: one function that asks a question and only accepts an answer in the given shape. If the chosen model fails, the default one answers.
+- `lib/admin/writer.ts` has the jobs and the rules. The current project texts are sent along as examples of the voice, so the suggestions follow the site as it changes.
+- Numbers that are not in the text, the notes or the README are marked, because models make them up.
+
 ### Security
 
 Every API route checks the signed session by itself, and so does the workspace page. Uploads are limited to MP4, JPEG and the résumé PDF, in fixed folders, up to 4 MB, and their first bytes must match their type.

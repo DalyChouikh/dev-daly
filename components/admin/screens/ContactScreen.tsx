@@ -42,7 +42,7 @@ export function ContactScreen() {
       <h1>Contact and résumé</h1>
       <Resume />
       <HeadingField section="contact" />
-      <TextField label="Invitation" hint="Stands above your contact links." lines={3} {...field("invitation")} />
+      <TextField label="Invitation" hint="Stands above your contact links." lines={3} improve="An invitation to write to him, above his contact links." {...field("invitation")} />
       <div className="pair">
         <TextField label="Email" type="email" {...field("email")} />
         <TextField label="Phone" type="tel" {...field("phone")} />
@@ -59,7 +59,7 @@ export function ContactScreen() {
         <TextField label="Job title" {...field("title")} />
         <TextField label="Location" {...field("location")} />
       </div>
-      <TextField label="Text for search engines" hint="People see this on Google and when they share your link. About 160 characters." lines={3} {...field("introduction")} />
+      <TextField label="Text for search engines" hint="People see this on Google and when they share your link. About 160 characters." lines={3} improve="One or two sentences about him for Google results and shared links. At most 160 characters." {...field("introduction")} />
     </>
   );
 }

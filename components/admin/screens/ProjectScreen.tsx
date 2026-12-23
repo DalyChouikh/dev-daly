@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useDraft } from "@/components/admin/DraftProvider";
 import { LinesField, TextField } from "@/components/admin/fields";
+import { ProjectWriter } from "@/components/admin/ProjectWriter";
 import { RoomSettings } from "@/components/admin/RoomSettings";
 import { enterRoom } from "@/lib/admin/new-content";
 import type { Project, ProjectPlace } from "@/lib/content";
@@ -66,8 +67,9 @@ export function ProjectScreen() {
         <Link href="/admin">All projects</Link>
       </p>
       <h1>{project.name || "New project"}</h1>
+      <ProjectWriter project={project} onChange={replace} />
       <TextField label="Name" path={`${path}.name`} value={project.name} onChange={(name) => replace({ ...project, name })} />
-      <TextField label="What it is" path={`${path}.summary`} hint="One or two plain sentences a recruiter understands." value={project.summary} lines={3} onChange={(summary) => replace({ ...project, summary })} />
+      <TextField label="What it is" path={`${path}.summary`} hint="One or two plain sentences a recruiter understands." value={project.summary} lines={3} improve={`The summary of the project ${project.name}. One or two sentences a recruiter understands.`} onChange={(summary) => replace({ ...project, summary })} />
       <div className="pair">
         <LinesField label="Made with" path={`${path}.madeWith`} value={project.madeWith} lines={3} onChange={(madeWith) => replace({ ...project, madeWith })} />
         <TextField label="Year" path={`${path}.year`} value={project.year} onChange={(year) => replace({ ...project, year })} />

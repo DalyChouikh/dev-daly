@@ -59,21 +59,21 @@ test("a change shows in the preview, survives a reload, and is published once", 
   const preview = await signIn(page, "/admin/story");
   await expect(button(page, "Publish")).toBeDisabled();
   const lesson = page.getByRole("group", { name: "The Java lesson" });
-  await lesson.getByLabel("Title").fill("So he taught me Java.");
+  await lesson.getByLabel("Title", { exact: true }).fill("So he taught me Java.");
   await expect(preview.locator('.caption[data-scene="lesson"]')).toContainText("So he taught me Java.");
   await expect(preview.locator('.caption[data-scene="lesson"]')).toBeVisible();
   await expect(state(page)).toContainText("Unpublished changes");
 
   await page.waitForTimeout(700);
   await page.reload();
-  await expect(lesson.getByLabel("Title")).toHaveValue("So he taught me Java.");
+  await expect(lesson.getByLabel("Title", { exact: true })).toHaveValue("So he taught me Java.");
   await publish(page);
   const published = JSON.parse(readPublished("data/story.json"));
   expect(published.scenes.lesson).toEqual({ ...story.scenes.lesson, title: "So he taught me Java." });
   expect(published.scenes.intro).toEqual(story.scenes.intro);
 
   await page.reload();
-  await expect(lesson.getByLabel("Title")).toHaveValue("So he taught me Java.");
+  await expect(lesson.getByLabel("Title", { exact: true })).toHaveValue("So he taught me Java.");
   await expect(state(page)).toHaveText("Everything is published");
 });
 
@@ -171,6 +171,57 @@ test("a newer version published elsewhere is not lost", async ({ page }) => {
 function allContent(): object {
   return Object.fromEntries(SECTION_IDS.map((id) => [id, JSON.parse(readPublished(`data/${id}.json`))]));
 }
+
+test("AI suggests other wordings, and only the chosen one is used", async ({ page }) => {
+  const requests: { goal: string; earlier: string[] }[] = [];
+  await page.route("**/api/admin/write", (route) => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: { options: [{ text: `Idea ${requests.length}`, unknownNumbers: [] }, { text: "Used by 900 people", unknownNumbers: ["900"] }] },
+    });
+  });
+  await signIn(page, "/admin/contact");
+  const invitation = page.getByLabel("Invitation", { exact: true });
+  const before = await invitation.inputValue();
+  await button(page, "Improve Invitation").click();
+  await button(page, "Make it shorter").click();
+  await expect(page.getByText("Not in your text or your code: 900.")).toBeVisible();
+  await expect(invitation).toHaveValue(before);
+  await button(page, "Use this").first().click();
+  await expect(invitation).toHaveValue("Idea 1");
+  await button(page, "Make it shorter").click();
+  await expect(page.getByText("Idea 2")).toBeVisible();
+  expect(requests.map(({ earlier }) => earlier)).toEqual([[], ["Idea 1", "Used by 900 people"]]);
+  await button(page, "Put my text back").click();
+  await expect(invitation).toHaveValue(before);
+});
+
+test("AI writes a project from its code and notes, part by part", async ({ page }) => {
+  let answers = 0;
+  await page.route("**/api/admin/write", (route) => {
+    answers += 1;
+    if (answers === 1) return route.fulfill({ status: 502, json: { error: "OpenRouter is busy right now. Try again in a minute." } });
+    const label = (text: string) => ({ text, unknownNumbers: [] });
+    return route.fulfill({
+      json: {
+        summaries: [label("A whiteboard for two computers.")],
+        madeWith: ["Java", "PostgreSQL"],
+        labels: { left: label("You draw here"), right: label("They see it there"), wire: label("Java RMI in between") },
+      },
+    });
+  });
+  await signIn(page, "/admin/projects/drawly");
+  await page.getByText("Write with AI").click();
+  await page.getByLabel("What should it know?").fill("I built it for a course.");
+  await button(page, "Suggest texts").click();
+  await expect(page.getByText("OpenRouter is busy right now.")).toBeVisible();
+  await button(page, "Suggest texts").click();
+  await page.getByRole("listitem").filter({ hasText: "A whiteboard for two computers." }).getByRole("button", { name: "Use this" }).click();
+  await expect(page.getByLabel("What it is", { exact: true })).toHaveValue("A whiteboard for two computers.");
+  await button(page, "Use these labels").click();
+  await expect(page.getByLabel("Wire", { exact: true })).toHaveValue("Java RMI in between");
+  await expect(page.getByLabel("Made with", { exact: true })).not.toHaveValue("Java\nPostgreSQL");
+});
 
 test("the preview never sends the contact form", async ({ page }) => {
   let sent = false;
