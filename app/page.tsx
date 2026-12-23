@@ -3,7 +3,11 @@ import { Portfolio } from "@/components/Portfolio";
 import { getContent } from "@/lib/data";
 import { describeForSearch } from "@/lib/structured-data";
 
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  // Proves to Google Search Console that the site is Daly's. Removing it ends the access.
+  verification: { google: "FiidvxXsYug0Sjuwy0EfI8eZXsqh-TZASFHpCXfKZ18" },
+};
 
 /** Everything except the 3D is rendered on the server. */
 export default function HomePage() {
