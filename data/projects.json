@@ -26,6 +26,7 @@
           "alt": "Delify joining a Discord voice channel and playing a song",
           "width": 1440,
           "height": 1080,
+          "hasSound": true,
           "music": {
             "title": "Local Forecast - Elevator",
             "artist": "Kevin MacLeod",
@@ -78,7 +79,8 @@
           "poster": "/media/room/career-hub.jpg",
           "alt": "The Career hub finding, scoring and tracking invented jobs",
           "width": 1080,
-          "height": 1080
+          "height": 1080,
+          "hasSound": true
         }
       ]
     },
@@ -306,7 +308,8 @@
           "poster": "/media/room/tapnshow.jpg",
           "alt": "Inviting a club to a meeting with TapNShow and watching the answers arrive",
           "width": 960,
-          "height": 540
+          "height": 540,
+          "hasSound": true
         }
       ]
     },

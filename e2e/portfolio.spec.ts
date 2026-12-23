@@ -117,6 +117,12 @@ test("clips load, start silent, and credit their music", async ({ page }) => {
   await panel(page).getByRole("button", { name: "Play with sound" }).click();
   await expect(panel(page).getByRole("button", { name: "Turn sound off" })).toBeVisible();
   expect(await clip.evaluate((video: HTMLVideoElement) => video.muted)).toBe(false);
+
+  // The next project's clip has sound that needs no credit, and it starts silent again.
+  await panel(page).getByRole("button", { name: "Open the next one" }).click();
+  await expect(panel(page).getByRole("heading", { name: "Career hub" })).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Play with sound" })).toBeVisible();
+  await expect(panel(page).getByText("licensed under")).toHaveCount(0);
 });
 
 test("without 3D, the projects appear as a plain list", async ({ page }) => {

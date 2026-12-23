@@ -58,13 +58,15 @@ export const MusicCreditSchema = z.object({
 });
 export type MusicCredit = z.infer<typeof MusicCreditSchema>;
 
-/** A short silent loop of the project in use. Clips with music get a sound button. */
+/** A short loop of the project in use. It starts silent, and `hasSound` adds a button that turns the sound on. */
 export const RoomClipSchema = z.object({
   src: PublicAssetPathSchema,
   poster: PublicAssetPathSchema,
   alt: z.string().min(1),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
+  hasSound: z.boolean().default(false),
+  /** Only for music whose licence asks for credit. */
   music: MusicCreditSchema.optional(),
 });
 export type RoomClip = z.infer<typeof RoomClipSchema>;

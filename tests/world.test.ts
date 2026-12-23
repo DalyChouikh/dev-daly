@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import projects from "@/data/projects.json";
 import story from "@/data/story.json";
@@ -20,6 +20,12 @@ describe("published room", () => {
     for (const { src, poster } of display.clips) {
       expect(existsSync(join(PUBLIC, src))).toBe(true);
       expect(existsSync(join(PUBLIC, poster))).toBe(true);
+    }
+  });
+
+  test("offers sound exactly for the clips that have a sound track", () => {
+    for (const { src, hasSound } of room.flatMap(({ room: { clips } }) => clips)) {
+      expect({ src, hasSound }).toEqual({ src, hasSound: readFileSync(join(PUBLIC, src)).includes("mp4a") });
     }
   });
 
