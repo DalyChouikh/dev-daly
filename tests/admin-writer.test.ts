@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { POST as write } from "@/app/api/admin/write/route";
+import { readRepository } from "@/lib/admin/github";
 import { checkNumbers, type ProjectSuggestions, readableReadme, type TextSuggestions, type WritingRequest } from "@/lib/admin/writer";
 import { createAdminSession } from "@/lib/auth";
 import { getContent } from "@/lib/data";
@@ -154,4 +155,15 @@ test("a README keeps its words and loses its code, badges and links", () => {
 test("numbers are compared by value", () => {
   expect(checkNumbers("1,000 links and 3.5 seconds", "1000 links, 3.5 s").unknownNumbers).toEqual([]);
   expect(checkNumbers("23+ tools", "tools").unknownNumbers).toEqual(["23"]);
+});
+
+test.each([
+  ["gestura", "Gestura"],
+  ["url-shortener", "Url shortener"],
+  ["TapNShow", "TapNShow"],
+])("a repository called %s starts as %s", async (repositoryName, expected) => {
+  spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async () => Response.json({ name: repositoryName, description: null, created_at: "2026-01-02", language: null, topics: [], homepage: null }), { preconnect: () => undefined }),
+  );
+  expect((await readRepository("owner", repositoryName)).name).toBe(expected);
 });

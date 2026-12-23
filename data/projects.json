@@ -515,7 +515,7 @@
   },
   {
     "id": "gestura",
-    "name": "gestura",
+    "name": "Gestura",
     "summary": "Control your Windows PC with hand gestures and a webcam. Pinch your thumb and index finger to click, or hold a fist to pause.",
     "madeWith": [
       "Python",

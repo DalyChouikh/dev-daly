@@ -100,9 +100,9 @@ test("a new project takes a place in the room, with its own video", async ({ pag
   // The room is built again twice, which takes a while without a graphics card.
   test.slow();
   const preview = await signIn(page);
-  await page.getByLabel("New project").fill("Gestura");
+  await page.getByLabel("New project").fill("Made-up project");
   await button(page, "Add project").click();
-  await expect(page.getByRole("heading", { name: "Gestura", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Made-up project", level: 1 })).toBeVisible();
   await page.getByLabel("What it is").fill("Hand signs that control a computer.");
   await page.getByLabel("Made with").fill("Python\nOpenCV");
   await page.getByRole("button", { name: /^In the room/ }).click();
@@ -112,7 +112,7 @@ test("a new project takes a place in the room, with its own video", async ({ pag
   await page.locator(".map").getByRole("link", { name: "Within" }).click();
   await page.getByRole("button", { name: /^In the list/ }).click();
   await page.getByRole("link", { name: "All projects" }).click();
-  await page.getByRole("link", { name: "Gestura" }).click();
+  await page.getByRole("link", { name: "Made-up project" }).click();
   await page.getByRole("button", { name: /^In the room/ }).click();
   await expect(button(page, "Task board")).toHaveAttribute("aria-pressed", "true");
 
@@ -121,15 +121,15 @@ test("a new project takes a place in the room, with its own video", async ({ pag
   await page.getByLabel("Add a video").setInputFiles("public/media/room/tapnshow.mp4");
   await page.getByLabel("What the video shows").fill("A hand sign opening a window");
   await expect(page.getByText("This video has sound")).toBeVisible();
-  await expect(preview.locator(".panel").getByRole("heading", { name: "Gestura" })).toBeVisible();
+  await expect(preview.locator(".panel").getByRole("heading", { name: "Made-up project" })).toBeVisible();
   await expect.poll(() => preview.locator(".panel video").evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThan(0);
 
   await publish(page);
   const projects: { name: string; place: string; room?: { spot: string; clips: { src: string; poster: string; width: number; hasSound: boolean }[] } }[] = JSON.parse(readPublished("data/projects.json"));
-  const gestura = projects.find(({ name }) => name === "Gestura");
-  expect(gestura).toMatchObject({ place: "room", madeWith: ["Python", "OpenCV"], room: { spot: "shelf-right-3", clips: [{ width: 960, hasSound: true }] } });
+  const madeUp = projects.find(({ name }) => name === "Made-up project");
+  expect(madeUp).toMatchObject({ place: "room", madeWith: ["Python", "OpenCV"], room: { spot: "shelf-right-3", clips: [{ width: 960, hasSound: true }] } });
   expect(projects.find(({ name }) => name === "Within")?.place).toBe("list");
-  const [clip] = gestura?.room?.clips ?? [];
+  const [clip] = madeUp?.room?.clips ?? [];
   expect(readPublished(`public${clip.src}`).length).toBeGreaterThan(0);
   expect(readPublished(`public${clip.poster}`).length).toBeGreaterThan(0);
 });

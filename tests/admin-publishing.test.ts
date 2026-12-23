@@ -111,9 +111,9 @@ describe("changes", () => {
 
   test("names the projects that changed", () => {
     const [first, ...others] = content.projects;
-    const added: Project = { ...first, id: "gestura", name: "Gestura", place: "hidden" };
+    const added: Project = { ...first, id: "made-up-project", name: "Made-up project", place: "hidden" };
     const after = { ...content, projects: [...others.map((project) => (project.name === "Drawly" ? { ...project, year: "2020" } : project)), added] };
-    expect(describeChange("projects", content, after)).toBe(`Projects: Drawly, Gestura added, ${first.name} removed`);
+    expect(describeChange("projects", content, after)).toBe(`Projects: Drawly, Made-up project added, ${first.name} removed`);
   });
 
   test("moves a draft onto newer content and reports sections changed on both sides", () => {

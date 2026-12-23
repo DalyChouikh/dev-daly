@@ -112,13 +112,19 @@ export interface RepositoryFacts {
   website: string;
 }
 
+/** Repository names have dashes and often no capitals. "url-shortener" becomes "Url shortener". */
+function readableName(repositoryName: string): string {
+  const words = repositoryName.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** Reads what GitHub knows about a public repository, to start a new project from it. */
 export async function readRepository(owner: string, name: string): Promise<RepositoryFacts> {
   const response = await send(`/repos/${owner}/${name}`, `find ${owner}/${name}`);
   const facts: { name: string; description: string | null; created_at: string; language: string | null; topics: string[]; homepage: string | null } =
     await response.json();
   return {
-    name: facts.name,
+    name: readableName(facts.name),
     description: facts.description ?? "",
     year: facts.created_at.slice(0, 4),
     tools: [...(facts.language ? [facts.language] : []), ...facts.topics],
