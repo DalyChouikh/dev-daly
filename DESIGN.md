@@ -2,7 +2,7 @@
 
 The public site looks like a comic: flat colours, thick ink outlines and round hand-drawn letters. Everything on screen is something you can open, because opening things is where Daly's story starts ("felfas").
 
-The admin still has its own quieter theme (`app/admin/admin.css`).
+The admin uses the same ink, yellow and lettering on a calm background (`app/admin/admin.css`), so the live preview stays the loudest thing on the screen.
 
 ## Colours
 

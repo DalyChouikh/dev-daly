@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import projectData from "../data/projects.json";
 import story from "../data/story.json";
-import { getOtherProjects, getRoomProjects } from "../lib/portfolio";
-import { ProjectSchema } from "../lib/types";
+import { ProjectsSchema } from "../lib/content";
+import { getListedProjects, getRoomProjects } from "../lib/portfolio";
 import { PROJECTS_AT } from "../lib/world/timeline";
 
-const projects = ProjectSchema.array().parse(projectData);
+const projects = ProjectsSchema.parse(projectData);
 const roomProjects = getRoomProjects(projects);
-const otherProjects = getOtherProjects(projects);
+const otherProjects = getListedProjects(projects);
 
 /** Opens the page and waits for the 3D. Movement is off, so every step shows its end state at once. */
 async function openWorld(page: Page): Promise<void> {
@@ -32,6 +32,17 @@ test("the page holds the story, every project and the facts", async ({ page }) =
   for (const id of ["story", "projects", "experience", "more-projects", "skills", "background", "contact"]) {
     await expect(page.locator(`#${id}`)).toHaveCount(1);
   }
+});
+
+test("the page only loads its own fonts", async ({ page, baseURL }) => {
+  const fonts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font") fonts.push(request.url());
+  });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  expect(fonts.length).toBeGreaterThan(0);
+  expect(fonts.every((url) => url.startsWith(`${baseURL}/_next/static/`))).toBe(true);
 });
 
 for (const { width, height } of [
@@ -118,8 +129,9 @@ test("clips load, start silent, and credit their music", async ({ page }) => {
   await expect(panel(page).getByRole("button", { name: "Turn sound off" })).toBeVisible();
   expect(await clip.evaluate((video: HTMLVideoElement) => video.muted)).toBe(false);
 
-  // The next project's clip has sound that needs no credit, and it starts silent again.
-  await panel(page).getByRole("button", { name: "Open the next one" }).click();
+  // Another clip has sound that needs no credit, and it starts silent again.
+  await page.keyboard.press("Escape");
+  await nameTag(page, "Career hub").click();
   await expect(panel(page).getByRole("heading", { name: "Career hub" })).toBeVisible();
   await expect(panel(page).getByRole("button", { name: "Play with sound" })).toBeVisible();
   await expect(panel(page).getByText("licensed under")).toHaveCount(0);

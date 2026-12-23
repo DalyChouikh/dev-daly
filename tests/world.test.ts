@@ -1,11 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import projects from "@/data/projects.json";
-import story from "@/data/story.json";
+import { getContent } from "@/lib/data";
 import { getRoomProjects } from "@/lib/portfolio";
-import { ProjectSchema, StorySchema } from "@/lib/types";
-import { ROOM_OBJECTS } from "@/lib/world/catalogue";
+import { ROOM_OBJECT_IDS } from "@/lib/world/catalogue";
 import { layoutLabels, OBJECT_SHARE, type View } from "@/lib/world/labels";
 import { createQualityGovernor } from "@/lib/world/quality";
 import { between, captionState, DESK_WALK, easeOutBack, momentAtDesk, ROOM_OPENS_AT, STORY_SCENE_IDS, STORY_SCENES, TIMELINE_END } from "@/lib/world/timeline";
@@ -13,11 +11,10 @@ import { between, captionState, DESK_WALK, easeOutBack, momentAtDesk, ROOM_OPENS
 const PUBLIC = join(import.meta.dir, "../public");
 
 describe("published room", () => {
-  const room = getRoomProjects(ProjectSchema.array().parse(projects));
+  const room = getRoomProjects(getContent().projects);
 
-  test.each(room.map((project) => [project.name, project] as const))("%s labels every part of its object and ships its clips", (_, { room: display }) => {
-    expect(Object.keys(display.labels).sort()).toEqual([...ROOM_OBJECTS[display.object]].sort());
-    for (const { src, poster } of display.clips) {
+  test.each(room.map((project) => [project.name, project] as const))("%s ships its clips", (_, { room: { clips } }) => {
+    for (const { src, poster } of clips) {
       expect(existsSync(join(PUBLIC, src))).toBe(true);
       expect(existsSync(join(PUBLIC, poster))).toBe(true);
     }
@@ -29,13 +26,8 @@ describe("published room", () => {
     }
   });
 
-  test("uses each object once", () => {
-    expect(new Set(room.map(({ room: { object } }) => object)).size).toBe(room.length);
-  });
-
-  test("has words for every scene of the story", () => {
-    const { scenes } = StorySchema.parse(story);
-    STORY_SCENE_IDS.forEach((id) => expect(`${scenes[id].title}${scenes[id].text}`).not.toBe(""));
+  test("has a small picture of every object for the admin", () => {
+    ROOM_OBJECT_IDS.forEach((id) => expect(existsSync(join(PUBLIC, `media/objects/${id}.webp`))).toBe(true));
   });
 });
 

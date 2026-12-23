@@ -44,8 +44,6 @@ Create `.env.local` using the variables below. Keep its credentials out of Git.
 | `GITHUB_TOKEN` | For production admin | Token for reading current content and committing updates |
 | `GITHUB_REPO_OWNER` | For production admin | Your GitHub username |
 | `GITHUB_REPO_NAME` | For production admin | This repo name |
-| `OPENROUTER_API_KEY` | No | For AI-enhanced project drafts |
-| `OPENROUTER_MODEL` | No | e.g. `openai/gpt-4o` |
 | `EMAIL_PROVIDER` | No | `mailhog` (dev) / `resend` / `gmail` |
 | `CONTACT_EMAIL` | No | Where contact form submissions go |
 | `RESEND_API_KEY` | No | Required if `EMAIL_PROVIDER=resend` |
@@ -105,30 +103,25 @@ Push to `main` branch. Vercel auto-deploys on every push.
 ## Post-Deploy Setup
 
 1. **Update site URL**: After first deploy, update `NEXT_PUBLIC_APP_URL` env var with your Vercel domain
-2. **Update portfolio link**: Edit `data/profile.json` and set `socialLinks.portfolio` to your new URL
-3. **Custom domain** (optional): Add custom domain in Vercel project settings
+2. **Custom domain** (optional): Add custom domain in Vercel project settings
 
-## Admin Panel
+## Admin
 
-Access `/admin` on your deployed site. Login with the `ADMIN_PASSWORD` you set.
+Open `/admin` and sign in with `ADMIN_PASSWORD`. Edit what you like: the live preview shows it at once, and your changes stay in the browser until you publish. **Publish** puts everything into one commit, and Vercel builds the site from it.
 
-The admin still uses the earlier olive theme. Its inventory reads current repository content through authenticated APIs, so counts remain current while deployments are pending. Editors retain local changes on failed saves and conflicts, and GitHub drafts update an existing project by ID while preserving its display and media settings.
+- A deployment edits the branch it was built from. The live site edits `main`, a preview edits its own branch. For this, "Automatically expose System Environment Variables" must be on in the Vercel project settings.
+- Videos are MP4, up to 4 MB, with demo data only.
+- While developing, `bun run dev` writes the changes to the files on your computer.
 
-Contact notifications use the Olive email template with both HTML and plain-text alternatives. Run `bun run preview:email` to regenerate the clearly labelled, fictional specimen at `/preview/contact-email.html`. This command writes preview files only; it does not send email. The real template uses the configured HTTPS `NEXT_PUBLIC_APP_URL` for the portfolio and PNG logo; if that value is missing or unsafe, the notification keeps its text identity and omits those links.
+You can also edit the files in `data/` and push. The [guide](docs/portfolio-architecture.md) explains the content, the admin, and how to add a new 3D object.
 
-## Updating Content
-
-1. **Via Admin Panel**: Go to `/admin`, edit sections, save changes
-2. **Via Git**: Edit JSON files in `data/` folder and push — auto-deploys
-
-Projects with a `room` entry in `data/projects.json` stand in the 3D room, the others are listed below it. The [content guide](docs/portfolio-architecture.md#add-a-project-to-the-room) explains the fields, clips and labels.
+Contact notifications are sent as HTML and plain text. `bun run preview:email` writes a sample with made-up content to `/preview/contact-email.html`. It does not send anything.
 
 ## Troubleshooting
 
 - **Admin login fails**: Check `ADMIN_PASSWORD` env var is set
-- **GitHub draft fails**: Check token expiration and repository access.
+- **Publishing fails**: Check that `GITHUB_TOKEN` has not expired and may write to this repository.
 - **Contact form fails**: Check email provider config and API keys.
-- **Save returns 409**: Another edit changed the file. Copy any pending edits, reload the editor, and apply them to the latest content.
 
 ## Development and verification
 
@@ -144,14 +137,4 @@ bun run test:e2e
 bun audit
 ```
 
-The browser suite starts the production server on port 3100, so run the build first. Install its Chromium browser with `bunx playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to an existing Chromium executable. It uses a test admin password and fake GitHub credentials; successful editor reads and saves are mocked so tests do not publish content. Node API authentication and validation run against the actual server.
-
-## October 2026 maintenance
-
-The failed deployment at `2a58548` hit a Next.js Google Fonts parsing bug while processing JetBrains Mono. The existing font families now load from bundled WOFF2 files in `app/fonts/`, with their OFL licenses included. No build-time Google Fonts download is required.
-
-All runtime dependencies were updated to the registry's stable releases as of October 24, 2026. Next.js and eslint-config-next are `16.4.3`, React is `19.3.1`, and the lockfile includes patched transitive dependencies. TypeScript remains at `6.0.3` because the ESLint parser declares support below `6.1`; Node types match Node 24. Vercel installs with a frozen lockfile.
-
-Admin endpoints now verify signed sessions independently, enforce a 24-hour expiry, and validate content before publishing. Production editors read the current GitHub file and carry its revision through saves, preventing failed deployments or simultaneous edits from silently overwriting newer content. Existing sessions are invalidated by this update; log in again after deployment using the same `ADMIN_PASSWORD`.
-
-Changes become live after this branch is merged and Vercel successfully deploys the resulting commit.
+The browser tests start the production server on port 3100, so run the build first. Install their browser with `bunx playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to an existing one. Publishing in the tests goes to a throwaway copy of the content.

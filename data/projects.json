@@ -1,17 +1,21 @@
 [
   {
-    "id": "DalyChouikh-delify",
-    "title": "Delify",
+    "id": "delify",
+    "name": "Delify",
+    "summary": "A music bot for Discord. Type /play, it joins your voice channel and the player appears.",
+    "madeWith": [
+      "Go",
+      "Lavalink",
+      "Docker"
+    ],
+    "year": "2025",
+    "githubUrl": "https://github.com/DalyChouikh/delify",
+    "liveUrl": "",
+    "place": "room",
     "room": {
       "object": "boombox",
       "spot": "desk-far-left",
       "colour": "#ffc83d",
-      "summary": "A music bot for Discord. Type /play, it joins your voice channel and the player appears.",
-      "madeWith": [
-        "Go",
-        "Lavalink",
-        "Docker"
-      ],
       "numbers": [],
       "labels": {
         "case": "A bot written in Go",
@@ -36,36 +40,25 @@
           }
         }
       ]
-    },
-    "tagline": "A production-grade, feature-rich Discord music bot built with Go and Lavalink v4.",
-    "techStack": [
-      "Go"
-    ],
-    "year": "2025",
-    "githubUrl": "https://github.com/DalyChouikh/delify",
-    "liveUrl": "",
-    "bullets": [
-      "Delify is a robust Discord music bot designed for high-fidelity audio streaming, featuring an intuitive slash command interface and interactive playback controls. Built with Go, it leverages Lavalink for efficient audio processing and provides a production-ready foundation with automated CI/CD workflows.",
-      "Engineered a high-performance Discord music bot in Go, featuring seamless playback and interactive UI components.",
-      "Integrated Lavalink v4 and LavaSrc to support YouTube and Spotify streaming with advanced queue management.",
-      "Implemented a modern slash command interface paired with real-time lyrics fetching, caching, and paginated displays.",
-      "Designed a clean, maintainable architecture with robust error handling and graceful shutdown capabilities.",
-      "Automated production deployments using multi-stage Docker builds and CI/CD pipelines for Fly.io, GCP, and Azure."
-    ]
+    }
   },
   {
     "id": "career-hub",
-    "title": "Career hub",
+    "name": "Career hub",
+    "summary": "My own tool for my internship search. It looks for new openings every morning, scores each one against my résumé, and follows the answers in my inbox.",
+    "madeWith": [
+      "JavaScript",
+      "Claude",
+      "Gmail"
+    ],
+    "year": "2026",
+    "githubUrl": "",
+    "liveUrl": "",
+    "place": "room",
     "room": {
       "object": "rolodex",
       "spot": "desk-left",
       "colour": "#ffb3d1",
-      "summary": "My own tool for my internship search. It looks for new openings every morning, scores each one against my résumé, and follows the answers in my inbox.",
-      "madeWith": [
-        "JavaScript",
-        "Claude",
-        "Gmail"
-      ],
       "numbers": [],
       "labels": {
         "card": "Every job gets a score out of 100",
@@ -83,35 +76,25 @@
           "hasSound": true
         }
       ]
-    },
-    "tagline": "My own tool for finding and tracking internships.",
-    "techStack": [
-      "JavaScript",
-      "Claude",
-      "Gmail"
-    ],
-    "year": "2026",
-    "githubUrl": "",
-    "liveUrl": "",
-    "bullets": [
-      "A scheduled agent looks for new openings every morning and only keeps postings it has checked are still open.",
-      "Each opening gets a score for skills, track, start date, location and language.",
-      "Replies found in Gmail change the status of an application, with an undo."
-    ]
+    }
   },
   {
     "id": "drawly",
-    "title": "Drawly",
+    "name": "Drawly",
+    "summary": "One whiteboard on two computers. I built it in Java, the first language I learned.",
+    "madeWith": [
+      "Java RMI",
+      "Swing",
+      "PostgreSQL"
+    ],
+    "year": "2025",
+    "githubUrl": "https://github.com/DalyChouikh/drawly",
+    "liveUrl": "",
+    "place": "room",
     "room": {
       "object": "easel",
       "spot": "shelf-left-1",
       "colour": "#ffb8a3",
-      "summary": "One whiteboard on two computers. I built it in Java, the first language I learned.",
-      "madeWith": [
-        "Java RMI",
-        "Swing",
-        "PostgreSQL"
-      ],
       "numbers": [],
       "labels": {
         "left": "Your computer",
@@ -124,35 +107,28 @@
           "poster": "/media/room/drawly.jpg",
           "alt": "Two Drawly windows showing the same drawing",
           "width": 1680,
-          "height": 646
+          "height": 646,
+          "hasSound": false
         }
       ]
-    },
-    "tagline": "Real-Time Collaborative Whiteboard",
-    "techStack": [
-      "Java",
-      "Java RMI"
-    ],
-    "year": "2025",
-    "githubUrl": "https://github.com/DalyChouikh/drawly",
-    "liveUrl": "",
-    "bullets": [
-      "Built a room-based drawing application enabling multiple users to collaborate on shared canvases in real time.",
-      "Used Java RMI for remote method calls and client synchronization across collaborative sessions."
-    ]
+    }
   },
   {
-    "id": "choufli-hal",
-    "title": "Choufli Hal 2.0",
+    "id": "choufli-hal-2-0",
+    "name": "Choufli Hal 2.0",
+    "summary": "The portal for our club’s Ramadan hackathon. I was the main contributor, with a team from GDG on Campus ISSATSo.",
+    "madeWith": [
+      "Next.js",
+      "MongoDB"
+    ],
+    "year": "2025",
+    "githubUrl": "https://github.com/Google-Developer-Student-Clubs-ISSATSo/choufli-hal-hackathon-portal",
+    "liveUrl": "",
+    "place": "room",
     "room": {
       "object": "lantern",
       "spot": "shelf-left-2",
       "colour": "#8a7be8",
-      "summary": "The portal for our club’s Ramadan hackathon. I was the main contributor, with a team from GDG on Campus ISSATSo.",
-      "madeWith": [
-        "Next.js",
-        "MongoDB"
-      ],
       "numbers": [
         {
           "value": "150+",
@@ -178,36 +154,28 @@
           "poster": "/media/room/choufli.jpg",
           "alt": "The Choufli Hal 2.0 hackathon portal",
           "width": 960,
-          "height": 600
+          "height": 600,
+          "hasSound": false
         }
       ]
-    },
-    "tagline": "The portal for our club’s Ramadan hackathon.",
-    "techStack": [
-      "TypeScript",
+    }
+  },
+  {
+    "id": "hackwarts-2-0",
+    "name": "Hackwarts 2.0",
+    "summary": "A wizard-themed hackathon portal for our club. I was the main contributor, with a team from GDG on Campus ISSATSo.",
+    "madeWith": [
       "Next.js",
       "MongoDB"
     ],
     "year": "2025",
-    "githubUrl": "https://github.com/Google-Developer-Student-Clubs-ISSATSo/choufli-hal-hackathon-portal",
+    "githubUrl": "https://github.com/Google-Developer-Student-Clubs-ISSATSo/Hackwarts-2.0",
     "liveUrl": "",
-    "bullets": [
-      "Main contributor to the hackathon portal of Google Developer Groups on Campus ISSATSo, with 87 of its 129 commits.",
-      "Teams register, join a waiting list and hand in their work through it. More than 150 people took part."
-    ]
-  },
-  {
-    "id": "hackwarts",
-    "title": "Hackwarts 2.0",
+    "place": "room",
     "room": {
       "object": "hat",
       "spot": "tower-top",
       "colour": "#ffd98a",
-      "summary": "A wizard-themed hackathon portal for our club. I was the main contributor, with a team from GDG on Campus ISSATSo.",
-      "madeWith": [
-        "Next.js",
-        "MongoDB"
-      ],
       "numbers": [
         {
           "value": "150+",
@@ -229,63 +197,29 @@
           "poster": "/media/room/hackwarts2.jpg",
           "alt": "The Hackwarts 2.0 hackathon portal",
           "width": 960,
-          "height": 600
+          "height": 600,
+          "hasSound": false
         }
       ]
-    },
-    "tagline": "A wizard-themed hackathon portal for our club.",
-    "techStack": [
-      "TypeScript",
-      "Next.js",
-      "MongoDB"
-    ],
-    "year": "2025",
-    "githubUrl": "https://github.com/Google-Developer-Student-Clubs-ISSATSo/Hackwarts-2.0",
-    "liveUrl": "",
-    "bullets": [
-      "Main contributor to the hackathon portal of Google Developer Groups on Campus ISSATSo, with 50 of its 138 commits.",
-      "Teams, challenges and submissions in one place. More than 150 people took part."
-    ]
+    }
   },
   {
-    "id": "DalyChouikh-TapNShow",
-    "title": "TapNShow",
-    "category": "Community tools",
-    "featured": true,
-    "media": {
-      "type": "video",
-      "src": "/media/projects/tapnshow-launch.mp4",
-      "poster": "/images/projects/tapnshow-poster.jpg",
-      "alt": "TapNShow meeting invitation and attendance walkthrough",
-      "width": 1920,
-      "height": 1080
-    },
-    "gallery": [
-      {
-        "type": "image",
-        "src": "/images/projects/tapnshow-invite.png",
-        "alt": "TapNShow meeting invitation with one-tap RSVP options",
-        "width": 486,
-        "height": 298
-      },
-      {
-        "type": "image",
-        "src": "/images/projects/tapnshow-detail.png",
-        "alt": "TapNShow meeting details and attendance management",
-        "width": 1440,
-        "height": 1040
-      }
+    "id": "tapnshow",
+    "name": "TapNShow",
+    "summary": "Know who’s coming before the meeting starts. Clubs send invites from their own Gmail.",
+    "madeWith": [
+      "Next.js",
+      "Supabase",
+      "PostgreSQL"
     ],
+    "year": "2026",
+    "githubUrl": "https://github.com/DalyChouikh/TapNShow",
+    "liveUrl": "https://tapnshow.tn",
+    "place": "room",
     "room": {
       "object": "phone",
       "spot": "desk-right-1",
       "colour": "#ff8f70",
-      "summary": "Know who’s coming before the meeting starts. Clubs send invites from their own Gmail.",
-      "madeWith": [
-        "Next.js",
-        "Supabase",
-        "PostgreSQL"
-      ],
       "numbers": [
         {
           "value": "~40",
@@ -312,44 +246,25 @@
           "hasSound": true
         }
       ]
-    },
-    "tagline": "Meeting invitations, one-tap RSVPs, and live attendance for clubs and communities.",
-    "techStack": [
-      "TypeScript",
-      "Next.js",
-      "React",
-      "Supabase",
-      "PostgreSQL",
-      "TanStack Query",
-      "Tailwind CSS",
-      "Gmail API"
-    ],
-    "year": "2026",
-    "githubUrl": "https://github.com/DalyChouikh/TapNShow",
-    "liveUrl": "https://tapnshow.tn",
-    "bullets": [
-      "Built a meeting coordination platform for student clubs, associations, and volunteer teams, combining email invitations, one-tap RSVPs, and live attendance tracking.",
-      "Integrated Gmail OAuth so each workspace sends invitations and reminders from its own address, with no account required for members to respond.",
-      "Engineered a PostgreSQL-backed email outbox with batched dispatch, retries, per-Gmail quotas, and a scheduled recovery worker.",
-      "Enforced workspace roles and tenant isolation with Supabase Auth and row-level security on every database table.",
-      "Added spreadsheet and CSV member imports, live Google Sheets synchronization, and Excel exports for committee reporting.",
-      "Delivered an installable PWA with optional member accounts and Web Push reminders for upcoming meetings."
-    ],
-    "engineeringIntro": "From a Gmail invitation to a live attendance sheet."
+    }
   },
   {
-    "id": "DalyChouikh-qr-code-generator",
-    "title": "QR Code Generator",
+    "id": "qrgen",
+    "name": "QRgen",
+    "summary": "QR codes for links, WiFi and contacts. Use it in your browser, or in your terminal.",
+    "madeWith": [
+      "Go",
+      "WebAssembly",
+      "Bubble Tea"
+    ],
+    "year": "2026",
+    "githubUrl": "https://github.com/DalyChouikh/qr-code-generator",
+    "liveUrl": "https://qrgen.gdgc-issatso.com",
+    "place": "room",
     "room": {
       "object": "printer",
       "spot": "desk-right-2",
       "colour": "#6fd6c6",
-      "summary": "QR codes for links, WiFi and contacts. Use it in your browser, or in your terminal.",
-      "madeWith": [
-        "Go",
-        "WebAssembly",
-        "Bubble Tea"
-      ],
       "numbers": [
         {
           "value": "110+",
@@ -371,51 +286,37 @@
           "poster": "/media/room/qrweb.jpg",
           "alt": "Making a QR code on the QRgen website",
           "width": 1120,
-          "height": 700
+          "height": 700,
+          "hasSound": false
         },
         {
           "src": "/media/room/qrgen.mp4",
           "poster": "/media/room/qrgen.jpg",
           "alt": "Making a QR code in the terminal",
           "width": 1200,
-          "height": 950
+          "height": 950,
+          "hasSound": false
         }
       ]
-    },
-    "tagline": "An interactive, terminal-based QR code generator with support for multi-format output and smart content templates.",
-    "techStack": [
-      "Go",
-      "TUI",
-      "CLI",
-      "Bubble Tea",
-      "Lip Gloss",
-      "go-qrcode"
-    ],
-    "year": "2026",
-    "githubUrl": "https://github.com/DalyChouikh/qr-code-generator",
-    "liveUrl": "https://qrgen.gdgc-issatso.com",
-    "bullets": [
-      "A high-performance Go-based CLI tool that brings professional QR code generation to the terminal. It combines a seamless interactive user experience with powerful customization options, making it an essential utility for developers and power users.",
-      "Developed a robust TUI wizard using the Bubbletea framework to streamline QR code creation directly from the terminal.",
-      "Integrated dynamic content templates for WiFi credentials, vCards, SMS, and email to simplify complex data encoding.",
-      "Implemented advanced features including real-time terminal QR previews, custom color palettes, and a local generation history database.",
-      "Engineered a cross-platform CLI tool with automated self-updating capabilities and flexible export options for PNG and SVG formats."
-    ],
-    "displayTitle": "QRgen"
+    }
   },
   {
     "id": "drawtopia",
-    "title": "DrawTopia",
+    "name": "DrawTopia",
+    "summary": "A drawing game for your phones. One player draws, the others race to guess.",
+    "madeWith": [
+      "React Native",
+      "Expo",
+      "Socket.IO"
+    ],
+    "year": "2026",
+    "githubUrl": "https://github.com/DalyChouikh/drawtopia",
+    "liveUrl": "",
+    "place": "room",
     "room": {
       "object": "pencil-cup",
       "spot": "desk-right-3",
       "colour": "#ffd45e",
-      "summary": "A drawing game for your phones. One player draws, the others race to guess.",
-      "madeWith": [
-        "React Native",
-        "Expo",
-        "Socket.IO"
-      ],
       "numbers": [
         {
           "value": "3 to 8",
@@ -432,45 +333,37 @@
           "poster": "/media/room/dt-draw.jpg",
           "alt": "Drawing a secret word in DrawTopia",
           "width": 480,
-          "height": 984
+          "height": 984,
+          "hasSound": false
         },
         {
           "src": "/media/room/dt-guess.mp4",
           "poster": "/media/room/dt-guess.jpg",
           "alt": "Guessing the drawing on another phone",
           "width": 480,
-          "height": 984
+          "height": 984,
+          "hasSound": false
         }
       ]
-    },
-    "tagline": "A drawing and guessing game for 3 to 8 phones.",
-    "techStack": [
-      "TypeScript",
-      "React Native",
-      "Expo",
-      "Socket.IO"
-    ],
-    "year": "2026",
-    "githubUrl": "https://github.com/DalyChouikh/drawtopia",
-    "liveUrl": "",
-    "bullets": [
-      "A mobile party game: one player draws a secret word and the others guess it live.",
-      "Drawings and guesses travel between the phones over Socket.IO."
-    ]
+    }
   },
   {
-    "id": "DalyChouikh-swift-merge",
-    "title": "Swift Merge",
+    "id": "swiftmerge",
+    "name": "SwiftMerge",
+    "summary": "Write one email template and send a personal version to every contact.",
+    "madeWith": [
+      "Go",
+      "React",
+      "PostgreSQL"
+    ],
+    "year": "2025",
+    "githubUrl": "https://github.com/DalyChouikh/swift-merge",
+    "liveUrl": "",
+    "place": "room",
     "room": {
       "object": "mailbox",
       "spot": "shelf-right-1",
       "colour": "#ffa98f",
-      "summary": "Write one email template and send a personal version to every contact.",
-      "madeWith": [
-        "Go",
-        "React",
-        "PostgreSQL"
-      ],
       "numbers": [],
       "labels": {
         "first": "One template",
@@ -483,44 +376,29 @@
           "poster": "/media/room/swiftmerge.jpg",
           "alt": "Writing a SwiftMerge template and previewing it for a contact",
           "width": 960,
-          "height": 600
+          "height": 600,
+          "hasSound": false
         }
       ]
-    },
-    "tagline": "A high-performance, multi-tenant bulk email automation platform designed for scalability and user-friendly campaign management.",
-    "techStack": [
-      "TypeScript",
-      "Go",
-      "React",
-      "TanStack",
-      "Docker"
-    ],
-    "year": "2025",
-    "githubUrl": "https://github.com/DalyChouikh/swift-merge",
-    "liveUrl": "",
-    "bullets": [
-      "SwiftMerge is a comprehensive email automation tool that streamlines bulk messaging through a powerful Go-based backend and a modern React interface. It provides users with advanced features like campaign monitoring, media management, and intelligent rate-limiting to ensure reliable delivery at scale.",
-      "Engineered a robust backend with Go and PostgreSQL featuring a concurrent worker pool for high-throughput email delivery.",
-      "Integrated Google OAuth2 and multi-provider SMTP support to enable seamless, secure email sending workflows.",
-      "Developed a dynamic visual template editor with real-time variable mapping and CSV validation for personalized outreach.",
-      "Implemented secure multi-tenancy with AES-256-GCM encryption to ensure data privacy and user isolation.",
-      "Architected a responsive frontend using React 19, Tailwind CSS, and TanStack Query for an optimized user experience."
-    ],
-    "displayTitle": "SwiftMerge"
+    }
   },
   {
     "id": "url-shortener",
-    "title": "URL Shortener",
+    "name": "URL Shortener",
+    "summary": "Short links and QR codes for our Google Developer Group.",
+    "madeWith": [
+      "Go",
+      "React",
+      "PostgreSQL"
+    ],
+    "year": "2024",
+    "githubUrl": "https://github.com/DalyChouikh/url-shortener",
+    "liveUrl": "",
+    "place": "room",
     "room": {
       "object": "scissors",
       "spot": "shelf-right-2",
       "colour": "#ffe08a",
-      "summary": "Short links and QR codes for our Google Developer Group.",
-      "madeWith": [
-        "Go",
-        "React",
-        "PostgreSQL"
-      ],
       "numbers": [
         {
           "value": "200+",
@@ -538,44 +416,28 @@
           "poster": "/media/room/urlshort.jpg",
           "alt": "Shortening a link and getting its QR code",
           "width": 960,
-          "height": 618
+          "height": 618,
+          "hasSound": false
         }
       ]
-    },
-    "tagline": "Campus Link Management Tool",
-    "techStack": [
-      "Go",
-      "React"
-    ],
-    "year": "2024",
-    "githubUrl": "https://github.com/DalyChouikh/url-shortener",
-    "liveUrl": "",
-    "bullets": [
-      "Built a URL shortener for GDG on Campus ISSAT Sousse to share links professionally through a dedicated web application."
-    ]
+    }
   },
   {
-    "id": "DalyChouikh-ai-copilot-tool",
-    "title": "Ai Copilot Tool",
-    "displayTitle": "Within",
-    "category": "AI & productivity",
-    "featured": true,
-    "media": {
-      "type": "image",
-      "src": "/images/projects/within-board.png",
-      "alt": "Within task board with its AI copilot panel open",
-      "width": 1440,
-      "height": 560
-    },
+    "id": "within",
+    "name": "Within",
+    "summary": "A task board with an AI copilot. Move a card yourself, or ask for it in plain words.",
+    "madeWith": [
+      "Next.js",
+      "Claude tool calling"
+    ],
+    "year": "2025",
+    "githubUrl": "https://github.com/DalyChouikh/ai-copilot-tool",
+    "liveUrl": "https://ai-copilot-tool.vercel.app",
+    "place": "room",
     "room": {
       "object": "task-board",
       "spot": "shelf-right-3",
       "colour": "#a9dcf5",
-      "summary": "A task board with an AI copilot. Move a card yourself, or ask for it in plain words.",
-      "madeWith": [
-        "Next.js",
-        "Claude tool calling"
-      ],
       "numbers": [],
       "labels": {
         "left": "You move a card",
@@ -587,33 +449,17 @@
           "poster": "/media/room/within.jpg",
           "alt": "Moving cards on the Within board and asking its copilot to do it",
           "width": 960,
-          "height": 564
+          "height": 564,
+          "hasSound": false
         }
       ]
-    },
-    "tagline": "A task board with an AI copilot that turns natural language into actions.",
-    "techStack": [
-      "TypeScript",
-      "Next.js"
-    ],
-    "year": "2025",
-    "githubUrl": "https://github.com/DalyChouikh/ai-copilot-tool",
-    "liveUrl": "https://ai-copilot-tool.vercel.app",
-    "bullets": [
-      "Within is a sophisticated task management application that transforms project workflows through an integrated AI copilot. By leveraging Claude's tool-use capabilities, users can intuitively manage boards, perform bulk operations, and generate data insights using simple conversational prompts.",
-      "Integrated Claude API using function calling to enable complex CRUD operations via natural language commands.",
-      "Engineered a responsive Kanban board using React, Zustand, and dnd-kit for seamless task visualization.",
-      "Implemented automated bulk actions, including multi-card labeling and board summary generation, to streamline productivity.",
-      "Built a modular architecture with TypeScript to support extensible AI tool definitions and state management.",
-      "Styled a modern, accessible interface leveraging Tailwind CSS and shadcn/ui components for consistent design."
-    ],
-    "engineeringIntro": "Built Claude tool calling into a Kanban board for card operations, bulk labeling, and board summaries. React, Zustand, and dnd-kit keep the board interactive."
+    }
   },
   {
-    "id": "DalyChouikh-shooply",
-    "title": "Shooply",
-    "tagline": "A shop with many sellers, laid out like a magazine. You can search it with words or with a picture.",
-    "techStack": [
+    "id": "shooply",
+    "name": "Shooply",
+    "summary": "A shop with many sellers, laid out like a magazine. You can search it with words or with a picture.",
+    "madeWith": [
       "TypeScript",
       "Next.js",
       "Docker",
@@ -622,20 +468,13 @@
     "year": "2026",
     "githubUrl": "https://github.com/DalyChouikh/shooply",
     "liveUrl": "",
-    "bullets": [
-      "Shooply is a modern, magazine-style e-commerce platform that blends editorial aesthetics with advanced AI-driven personalization. It features a full-bleed discovery feed, semantic search, and a complete multi-vendor ecosystem built on a scalable, event-driven architecture.",
-      "Engineered a high-performance, headless e-commerce experience using Next.js 16, React 19, and Tailwind CSS.",
-      "Implemented a sophisticated hybrid AI recommendation engine combining cosine similarity, trending metrics, and diversity-weighted sampling.",
-      "Integrated semantic and visual search capabilities using Gemini multimodal embeddings and Meilisearch for ultra-fast, typo-tolerant retrieval.",
-      "Built a robust, event-driven order processing pipeline with support for multi-vendor order splitting and idempotent payment transactions.",
-      "Developed a comprehensive admin dashboard featuring real-time observability via Server-Sent Events (SSE) and A/B testing infrastructure."
-    ]
+    "place": "list"
   },
   {
-    "id": "DalyChouikh-issatso-university",
-    "title": "ISSATSo University Portal",
-    "tagline": "A portal that runs a university: curriculum, teachers, grades and deliberations, with an assistant for students.",
-    "techStack": [
+    "id": "issatso-university-portal",
+    "name": "ISSATSo University Portal",
+    "summary": "A portal that runs a university: curriculum, teachers, grades and deliberations, with an assistant for students.",
+    "madeWith": [
       "TypeScript",
       "NestJS",
       "React.js"
@@ -643,20 +482,13 @@
     "year": "2026",
     "githubUrl": "https://github.com/DalyChouikh/issatso-university",
     "liveUrl": "",
-    "bullets": [
-      "A full-stack university management platform designed to streamline academic operations, from curriculum planning and teacher assignments to student grade tracking. The system leverages AI-driven tools to enhance the student experience while providing administrators with a secure, high-performance management interface.",
-      "Architected a scalable monorepo using Turborepo and pnpm to manage complex academic workflows.",
-      "Engineered a secure authentication system featuring JWT-based sessions and modern WebAuthn passkey support.",
-      "Integrated real-time AI assistance via OpenRouter and WebSockets to provide students with personalized academic insights and grade simulations.",
-      "Implemented a robust role-based access control system to manage administrative, departmental, and faculty-level data.",
-      "Optimized data operations with Prisma ORM and PostgreSQL to handle complex academic hierarchies like UEs, ECUEs, and semester deliberations."
-    ]
+    "place": "list"
   },
   {
-    "id": "DalyChouikh-fundrise",
-    "title": "Funderise",
-    "tagline": "Crowdfunding for startups, with a copilot that has 30+ tools to manage a project.",
-    "techStack": [
+    "id": "funderise",
+    "name": "Funderise",
+    "summary": "Crowdfunding for startups, with a copilot that has 30+ tools to manage a project.",
+    "madeWith": [
       "TypeScript",
       "Django",
       "React.js",
@@ -666,28 +498,19 @@
     "year": "2026",
     "githubUrl": "https://github.com/DalyChouikh/fundrise/",
     "liveUrl": "",
-    "bullets": [
-      "Funderise is a sophisticated SaaS crowdfunding platform that bridges the gap between startup founders and investors. It features an intelligent AI agent for automated project management and real-time collaboration tools, all built within a type-safe TypeScript and Django environment.",
-      "Orchestrates a full-stack architecture using a Django REST API, React frontend, and managed PostgreSQL via Supabase.",
-      "Integrated an advanced AI Copilot leveraging OpenRouter with 30+ custom tools for automated task management, data analysis, and insight generation.",
-      "Engineered real-time collaboration features including Kanban boards and live messaging powered by Django Channels and Redis.",
-      "Implemented secure, role-based authentication and KYC onboarding workflows utilizing Supabase JWTs and WebAuthn/Passkeys.",
-      "Optimized developer productivity and deployment reliability through containerized orchestration with Docker Compose."
-    ]
+    "place": "list"
   },
   {
     "id": "task-flow",
-    "title": "Task Flow",
-    "tagline": "A to-do app for Android with its own Spring Boot backend.",
-    "techStack": [
+    "name": "Task Flow",
+    "summary": "A to-do app for Android with its own Spring Boot backend.",
+    "madeWith": [
       "Android Java",
       "Spring Boot"
     ],
     "year": "2023",
     "githubUrl": "https://github.com/DalyChouikh/todo-app",
     "liveUrl": "",
-    "bullets": [
-      "Built an Android task-management application with a user-friendly mobile interface and Spring Boot backend."
-    ]
+    "place": "list"
   }
 ]

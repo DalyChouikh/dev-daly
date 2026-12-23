@@ -1,274 +1,131 @@
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
-import { POST as login, DELETE as logout } from "@/app/api/admin/auth/route";
-import { GET as readData } from "@/app/api/admin/data/[section]/route";
-import { POST as save } from "@/app/api/admin/save/route";
-import { POST as upload } from "@/app/api/admin/upload-resume/route";
-import { POST as draft } from "@/app/api/github-draft/route";
-import { POST as enhance } from "@/app/api/ai-enhance/route";
-import projects from "@/data/projects.json";
-import profile from "@/data/profile.json";
-import experience from "@/data/experience.json";
-import education from "@/data/education.json";
-import skills from "@/data/skills.json";
-import leadership from "@/data/leadership.json";
-import certifications from "@/data/certifications.json";
-import languages from "@/data/languages.json";
-import site from "@/data/site.json";
-import { AdminSaveRequestSchema } from "@/lib/types";
+import { addHours, addMinutes } from "date-fns";
 import { NextRequest } from "next/server";
+import { DELETE as signOut, POST as signIn } from "@/app/api/admin/auth/route";
+import { POST as uploadFile } from "@/app/api/admin/files/route";
+import { POST as publish } from "@/app/api/admin/publish/route";
+import { POST as readRepository } from "@/app/api/admin/repository/route";
+import { GET as readVersion } from "@/app/api/admin/version/route";
+import { MAX_FILE_BYTES } from "@/lib/admin/files";
+import { createAdminSession, isValidAdminSession } from "@/lib/auth";
 import { proxy } from "@/proxy";
 
-const password = "test:password-with-colon";
-const envKeys = ["ADMIN_PASSWORD", "GITHUB_TOKEN", "GITHUB_REPO_OWNER", "GITHUB_REPO_NAME", "NODE_ENV"] as const;
-const originalEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+const PASSWORD = "test:password-with-colon";
+const SITE = "https://portfolio.test";
+const ENVIRONMENT = { ADMIN_PASSWORD: PASSWORD, GITHUB_TOKEN: "test-token", GITHUB_REPO_OWNER: "test-owner", GITHUB_REPO_NAME: "test-repo", NODE_ENV: "production" };
+const original = Object.fromEntries(Object.keys(ENVIRONMENT).map((key) => [key, process.env[key]]));
+
+const restoreEnvironment = (values: Record<string, string | undefined>) => {
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) delete process.env[key];
+    else Object.assign(process.env, { [key]: value });
+  }
+};
+
+let requests: ReturnType<typeof spyOn<typeof globalThis, "fetch">>;
 
 beforeEach(() => {
-  Object.assign(process.env, {
-    ADMIN_PASSWORD: password,
-    GITHUB_TOKEN: "test-token",
-    GITHUB_REPO_OWNER: "test-owner",
-    GITHUB_REPO_NAME: "test-repo",
-    NODE_ENV: "test",
-  });
-  // Prevent tests from ever reaching GitHub, email or paid AI services.
-  stubFetch(() => Response.json({ sha: "file-sha", commit: { sha: "commit-sha" }, content: { sha: "b".repeat(40) } }));
+  restoreEnvironment(ENVIRONMENT);
+  // No test may ever reach GitHub.
+  requests = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async () => new Response(null, { status: 500 }), { preconnect: () => undefined }));
 });
 
 afterEach(() => {
   mock.restore();
   setSystemTime();
-  for (const key of envKeys) {
-    if (originalEnv[key] === undefined) delete process.env[key];
-    else Object.assign(process.env, { [key]: originalEnv[key] });
-  }
+  restoreEnvironment(original);
 });
 
-function request(path: string, body = "{", cookie?: string): Request {
-  return new Request(`https://portfolio.test${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
-    body,
-  });
-}
+const cookie = () => `admin_session=${createAdminSession()}`;
+const post = (path: string, body: BodyInit, session?: string) =>
+  new Request(`${SITE}${path}`, { method: "POST", headers: session ? { Cookie: session } : {}, body });
 
-function stubFetch(response: () => Response) {
-  return spyOn(globalThis, "fetch").mockImplementation(Object.assign(
-    () => Promise.resolve(response()),
-    { preconnect: () => {} },
-  ));
-}
-
-async function sessionCookie(): Promise<string> {
-  const response = await login(request("/api/admin/auth", JSON.stringify({ password })));
-  expect(response.status).toBe(200);
-  return response.headers.get("set-cookie")!.split(";")[0];
-}
-
-describe("privileged route authorization", () => {
+describe("every admin route", () => {
   const routes = [
-    ["/api/admin/save", save],
-    ["/api/admin/upload-resume", upload],
-    ["/api/github-draft", draft],
-    ["/api/ai-enhance", enhance],
+    ["publish", (session?: string) => publish(post("/api/admin/publish", "{", session))],
+    ["files", (session?: string) => uploadFile(post("/api/admin/files?path=public/resume.pdf", "%PDF-", session))],
+    ["repository", (session?: string) => readRepository(post("/api/admin/repository", "{}", session))],
+    ["version", (session?: string) => readVersion(new Request(`${SITE}/api/admin/version`, { headers: session ? { Cookie: session } : {} }))],
   ] as const;
 
-  for (const [path, handler] of routes) {
-    test(`${path} rejects unauthenticated requests before processing the body`, async () => {
-      const response = await handler(request(path));
-      expect(response.status).toBe(401);
-      expect(globalThis.fetch).not.toHaveBeenCalled();
-    });
-  }
-
-  test("data reads require authentication", async () => {
-    const response = await readData(new Request("https://portfolio.test/api/admin/data/projects"), {
-      params: Promise.resolve({ section: "projects" }),
-    });
-    expect(response.status).toBe(401);
+  test.each(routes)("%s refuses visitors without a valid session", async (_, call) => {
+    expect((await call()).status).toBe(401);
+    expect((await call(`admin_session=${PASSWORD}`)).status).toBe(401);
+    expect(requests).not.toHaveBeenCalled();
   });
 
-  test("legacy password-bearing cookies are rejected", async () => {
-    const cookie = `admin_session=${Buffer.from(`${password}:${Date.now()}`).toString("base64")}`;
-    expect((await save(request("/api/admin/save", "{", cookie))).status).toBe(401);
-  });
-
-  test("a valid login authorizes data reads", async () => {
-    const cookie = await sessionCookie();
-    const response = await readData(new Request("https://portfolio.test/api/admin/data/projects", {
-      headers: { Cookie: cookie },
-    }), { params: Promise.resolve({ section: "projects" }) });
-    expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual(projects);
+  test("the pages send visitors to the sign-in", () => {
+    const visit = (path: string, session = "") => proxy(new NextRequest(`${SITE}${path}`, { headers: { Cookie: session } }));
+    expect(visit("/admin/story").headers.get("location")).toBe(`${SITE}/admin/login?from=%2Fadmin%2Fstory`);
+    expect(visit("/admin/preview").status).toBe(307);
+    expect(visit("/admin/login").headers.get("location")).toBeNull();
+    expect(visit("/admin/story", cookie()).headers.get("location")).toBeNull();
   });
 });
 
 describe("sessions", () => {
-  test("cookies do not contain the password and production cookies are secure", async () => {
-    Object.assign(process.env, { NODE_ENV: "production" });
-    const response = await login(request("/api/admin/auth", JSON.stringify({ password })));
-    const cookie = response.headers.get("set-cookie")!;
-    const value = cookie.split(";")[0].slice("admin_session=".length);
-    expect(Buffer.from(value, "base64").toString()).not.toContain(password);
-    expect(cookie).toContain("HttpOnly");
-    expect(cookie.toLowerCase()).toContain("samesite=strict");
-    expect(cookie).toContain("Secure");
-  });
-
-  test("sessions expire on the server after 24 hours", async () => {
-    setSystemTime(new Date("2026-10-24T10:00:00Z"));
-    const cookie = await sessionCookie();
-    setSystemTime(new Date("2026-10-25T10:00:01Z"));
-    expect((await save(request("/api/admin/save", "{", cookie))).status).toBe(401);
-  });
-
-  test("tampering with a session is rejected", async () => {
-    const cookie = await sessionCookie();
-    const index = cookie.indexOf("=") + 1;
-    const tampered = cookie.slice(0, index) + (cookie[index] === "a" ? "b" : "a") + cookie.slice(index + 1);
-    expect((await save(request("/api/admin/save", "{", tampered))).status).toBe(401);
-  });
-
-  test("password rotation invalidates existing sessions", async () => {
-    const cookie = await sessionCookie();
-    process.env.ADMIN_PASSWORD = "rotated-password";
-    expect((await save(request("/api/admin/save", "{", cookie))).status).toBe(401);
-  });
-
-  test("missing configuration and incorrect passwords fail closed", async () => {
-    expect((await login(request("/api/admin/auth", '{"password":"wrong"}'))).status).toBe(401);
-    delete process.env.ADMIN_PASSWORD;
-    expect((await login(request("/api/admin/auth", JSON.stringify({ password })))).status).toBe(500);
-    expect((await save(request("/api/admin/save"))).status).toBe(401);
-  });
-
-  test("logout clears the same secure cookie", async () => {
-    Object.assign(process.env, { NODE_ENV: "production" });
-    const cookie = (await logout()).headers.get("set-cookie")!;
-    expect(cookie).toContain("Max-Age=0");
-    expect(cookie).toContain("Secure");
-  });
-});
-
-describe("save validation", () => {
-  test.each(["../package", "../vercel", "__proto__", "constructor", "missing"])("rejects section %s without a commit", async (section) => {
-    const cookie = await sessionCookie();
-    const response = await save(request("/api/admin/save", JSON.stringify({ section, data: [] }), cookie));
-    expect(response.status).toBe(400);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  });
-
-  test("rejects projects that would break static rendering", async () => {
-    const cookie = await sessionCookie();
-    const response = await save(request("/api/admin/save", JSON.stringify({
-      section: "projects", data: [{ ...projects[0], githubUrl: "invalid-url" }],
-    }), cookie));
-    expect(response.status).toBe(400);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  });
-
-  test.each(["javascript:alert(1)", "data:text/html,test", "ftp://example.com"])("rejects unsafe project URL %s", async (githubUrl) => {
-    const cookie = await sessionCookie();
-    const response = await save(request("/api/admin/save", JSON.stringify({
-      section: "projects", data: [{ ...projects[0], githubUrl }],
-    }), cookie));
-    expect(response.status).toBe(400);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  });
-
-  test("malformed authenticated JSON returns 400 without a commit", async () => {
-    const cookie = await sessionCookie();
-    expect((await save(request("/api/admin/save", "{", cookie))).status).toBe(400);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  });
-
-  test("valid content is committed with the expected path and JSON", async () => {
-    const cookie = await sessionCookie();
-    const response = await save(request("/api/admin/save", JSON.stringify({ section: "projects", data: projects }), cookie));
+  test("signing in sets a strict cookie without the password in it", async () => {
+    const response = await signIn(post("/api/admin/auth", JSON.stringify({ password: PASSWORD })));
+    const header = response.headers.get("set-cookie") ?? "";
     expect(response.status).toBe(200);
-    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
-    expect(globalThis.fetch).toHaveBeenLastCalledWith(
-      "https://api.github.com/repos/test-owner/test-repo/contents/data/projects.json",
-      expect.objectContaining({ method: "PUT", body: expect.stringContaining("Update projects data via admin panel") }),
-    );
+    expect(header).toMatch(/HttpOnly/i);
+    expect(header).toMatch(/Secure/i);
+    expect(header).toMatch(/SameSite=strict/i);
+    expect(decodeURIComponent(header)).not.toContain(PASSWORD);
+  });
+
+  test("wrong passwords, broken requests and a missing password setting are refused", async () => {
+    expect((await signIn(post("/api/admin/auth", JSON.stringify({ password: "wrong" })))).status).toBe(401);
+    expect((await signIn(post("/api/admin/auth", "{"))).status).toBe(400);
+    delete process.env.ADMIN_PASSWORD;
+    expect((await signIn(post("/api/admin/auth", JSON.stringify({ password: "" })))).status).toBe(400);
+    expect((await signIn(post("/api/admin/auth", JSON.stringify({ password: PASSWORD })))).status).toBe(500);
+  });
+
+  test("a session ends after a day, when it is changed, and when the password changes", () => {
+    const session = createAdminSession();
+    expect(isValidAdminSession(session)).toBe(true);
+    expect(isValidAdminSession(`${session.slice(0, -1)}${session.endsWith("A") ? "B" : "A"}`)).toBe(false);
+    setSystemTime(addMinutes(addHours(new Date(), 24), 1));
+    expect(isValidAdminSession(session)).toBe(false);
+    setSystemTime();
+    process.env.ADMIN_PASSWORD = "another password";
+    expect(isValidAdminSession(session)).toBe(false);
+  });
+
+  test("signing out clears the cookie", async () => {
+    expect((await signOut()).headers.get("set-cookie")).toMatch(/admin_session=;.*Max-Age=0/i);
   });
 });
 
-test("invalid draft and AI payloads are rejected before external calls", async () => {
-  const cookie = await sessionCookie();
-  for (const [path, handler] of [["/api/github-draft", draft], ["/api/ai-enhance", enhance]] as const) {
-    expect((await handler(request(path, "{}", cookie))).status).toBe(400);
+describe("uploads", () => {
+  const upload = (path: string, body: BodyInit) => uploadFile(post(`/api/admin/files?path=${encodeURIComponent(path)}`, body, cookie()));
+
+  test.each([
+    ["a page in the résumé's place", "public/resume.pdf", "<html>"],
+    ["a script", "public/media/room/a.js", "ftyp"],
+    ["a file outside the media folder", "public/media/room/../../../lib/auth.mp4", "....ftyp"],
+    ["a renamed picture", "public/media/room/a.mp4", "\xff\xd8\xff"],
+  ])("refuses %s", async (_, path, body) => {
+    expect((await upload(path, Buffer.from(body, "latin1"))).status).toBe(400);
+    expect(requests).not.toHaveBeenCalled();
+  });
+
+  test("refuses files that are too big, and says how big they are", async () => {
+    const file = new Uint8Array(MAX_FILE_BYTES + 1024 * 1024);
+    file.set(Buffer.from("....ftyp"));
+    const response = await upload("public/media/room/a.mp4", file);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain("5.0 MB");
+  });
+});
+
+test("broken content and foreign links never reach GitHub", async () => {
+  expect((await publish(post("/api/admin/publish", "{", cookie()))).status).toBe(400);
+  const wrong = { revision: "a".repeat(40), sections: { profile: { name: "" } }, files: [] };
+  expect((await publish(post("/api/admin/publish", JSON.stringify(wrong), cookie()))).status).toBe(400);
+  for (const url of ["https://github.com.evil.test/a/b", "http://github.com/a/b", "https://github.com/a/b/../../../user"]) {
+    expect((await readRepository(post("/api/admin/repository", JSON.stringify({ url }), cookie()))).status).toBe(400);
   }
-  expect(globalThis.fetch).not.toHaveBeenCalled();
-});
-
-test("a renamed non-PDF cannot be uploaded as a resume", async () => {
-  const cookie = await sessionCookie();
-  const response = await upload(request("/api/admin/upload-resume", JSON.stringify({
-    fileName: "resume.pdf", fileBase64: Buffer.from("not a PDF").toString("base64"),
-  }), cookie));
-  expect(response.status).toBe(400);
-  expect(globalThis.fetch).not.toHaveBeenCalled();
-});
-
-test("the editor reads the latest GitHub content after a failed deployment", async () => {
-  const cookie = await sessionCookie();
-  Object.assign(process.env, { NODE_ENV: "production" });
-  const latestProjects = [{ ...projects[0], title: "Saved but not deployed yet" }];
-  const sha = "a".repeat(40);
-  stubFetch(() => Response.json({
-    encoding: "base64", content: Buffer.from(JSON.stringify(latestProjects)).toString("base64"), sha,
-  }));
-  const response = await readData(new Request("https://portfolio.test/api/admin/data/projects", {
-    headers: { Cookie: cookie },
-  }), { params: Promise.resolve({ section: "projects" }) });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ success: true, data: latestProjects, sha });
-  expect(globalThis.fetch).toHaveBeenCalledWith(
-    "https://api.github.com/repos/test-owner/test-repo/contents/data/projects.json?ref=main",
-    expect.objectContaining({ cache: "no-store" }),
-  );
-});
-
-test("concurrent edits receive a conflict instead of overwriting newer content", async () => {
-  const cookie = await sessionCookie();
-  Object.assign(process.env, { NODE_ENV: "production" });
-  stubFetch(() => Response.json({ message: "SHA does not match" }, { status: 409 }));
-  const sha = "a".repeat(40);
-  const response = await save(request("/api/admin/save", JSON.stringify({ section: "projects", data: projects, sha }), cookie));
-  expect(response.status).toBe(409);
-  expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-  expect(globalThis.fetch).toHaveBeenCalledWith(
-    expect.any(String), expect.objectContaining({ method: "PUT", body: expect.stringContaining(sha) }),
-  );
-});
-
-test("production saves require a file revision", async () => {
-  const cookie = await sessionCookie();
-  Object.assign(process.env, { NODE_ENV: "production" });
-  expect((await save(request("/api/admin/save", JSON.stringify({ section: "projects", data: projects }), cookie))).status).toBe(409);
-  expect(globalThis.fetch).not.toHaveBeenCalled();
-});
-
-test("proxy protects admin pages while leaving login accessible", async () => {
-  const cookie = await sessionCookie();
-  const page = "https://portfolio.test/admin/projects";
-  const redirect = proxy(new NextRequest(page));
-  expect(redirect.status).toBe(307);
-  expect(redirect.headers.get("location")).toContain("/admin/login?from=%2Fadmin%2Fprojects");
-  expect(proxy(new NextRequest(page, { headers: { Cookie: cookie } })).status).toBe(200);
-  expect(proxy(new NextRequest("https://portfolio.test/admin/login")).status).toBe(200);
-});
-
-test.each([
-  { section: "profile", data: profile },
-  { section: "experience", data: experience },
-  { section: "education", data: education },
-  { section: "projects", data: projects },
-  { section: "skills", data: skills },
-  { section: "leadership", data: leadership },
-  { section: "certifications", data: certifications },
-  { section: "languages", data: languages },
-  { section: "site", data: site },
-])("existing $section content satisfies the publishing schema", (entry) => {
-  expect(AdminSaveRequestSchema.safeParse(entry).success).toBe(true);
+  expect(requests).not.toHaveBeenCalled();
 });

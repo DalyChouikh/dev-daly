@@ -1,132 +1,217 @@
-import { expect, test } from "@playwright/test";
-import projects from "../data/projects.json";
-import skills from "../data/skills.json";
+import { expect, type FrameLocator, type Page, test } from "@playwright/test";
+import story from "../data/story.json";
+import { SECTION_IDS } from "../lib/content";
+import { readPublished, resetContent } from "./content-folder";
 
-const password = "portfolio-browser-test-password";
-const initialSha = "a".repeat(40);
-const savedSha = "b".repeat(40);
+const PASSWORD = "portfolio-browser-test-password";
 
-test("the homepage only loads its own fonts", async ({ page }) => {
-  const fontRequests: string[] = [];
-  page.on("request", (request) => {
-    if (request.resourceType() === "font") fontRequests.push(request.url());
-  });
-  await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
-  expect(fontRequests.length).toBeGreaterThan(0);
-  expect(fontRequests.every((url) => url.startsWith("http://127.0.0.1:3100/_next/static/"))).toBe(true);
-});
+test.beforeEach(resetContent);
 
-test("actual Node handlers preserve authenticated POST bodies and reject invalid data", async ({
-  request,
-}) => {
-  for (const path of [
-    "/api/admin/save",
-    "/api/admin/upload-resume",
-    "/api/github-draft",
-    "/api/ai-enhance",
-  ]) {
-    expect((await request.post(path, { data: {} })).status()).toBe(401);
-  }
-  const response = await request.post("/api/admin/auth", {
-    data: { password },
-  });
-  expect(response.status()).toBe(200);
-  const cookie = response.headers()["set-cookie"].split(";")[0];
-  for (const path of [
-    "/api/admin/save",
-    "/api/admin/upload-resume",
-    "/api/github-draft",
-    "/api/ai-enhance",
-  ]) {
-    expect(
-      (
-        await request.post(path, { data: {}, headers: { Cookie: cookie } })
-      ).status(),
-    ).toBe(400);
-  }
-  expect(
-    (
-      await request.post("/api/admin/save", {
-        data: { section: "projects", data: projects },
-        headers: { Cookie: cookie },
-      })
-    ).status(),
-  ).toBe(409);
-});
+async function signIn(page: Page, path = "/admin"): Promise<FrameLocator> {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.request.post("/api/admin/auth", { data: { password: PASSWORD } });
+  await page.goto(path);
+  await expect(page.locator(".editor h1")).toBeVisible();
+  const preview = page.frameLocator(".preview iframe");
+  await expect(preview.locator(".world")).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
+  return preview;
+}
 
-test("editor carries revisions through repeated saves and reloads on section navigation", async ({
-  page,
-}) => {
-  await page.route("**/api/admin/data/projects", (route) =>
-    route.fulfill({ json: { success: true, data: projects, sha: initialSha } }),
-  );
-  await page.route("**/api/admin/data/skills", (route) =>
-    route.fulfill({ json: { success: true, data: skills, sha: initialSha } }),
-  );
-  const revisions: string[] = [];
-  const firstSave = Promise.withResolvers<void>();
-  await page.route("**/api/admin/save", async (route) => {
-    const payload = route.request().postDataJSON() as { sha: string };
-    revisions.push(payload.sha);
-    if (revisions.length === 1) await firstSave.promise;
-    return route.fulfill({ json: { success: true, sha: savedSha } });
-  });
-  await page.goto("/admin/projects");
-  await expect(page).toHaveURL(/\/admin\/login/);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Projects", exact: true }),
-  ).toBeVisible();
-  const title = page.getByRole("textbox").first();
-  await title.fill("First edit");
-  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
-  try {
-    await expect(title).toBeDisabled();
-  } finally {
-    firstSave.resolve();
-  }
-  await expect(
-    page.getByRole("button", { name: "Save Changes", exact: true }),
-  ).toBeDisabled();
-  await expect(title).toBeEnabled();
-  await title.fill("Second edit");
-  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Save Changes", exact: true }),
-  ).toBeDisabled();
-  expect(revisions).toEqual([initialSha, savedSha]);
-  await page.getByRole("link", { name: "Skills", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Skills", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("textbox").first()).toHaveValue(
-    skills[0].category,
-  );
-  await page.getByRole("button", { name: "Logout", exact: true }).click();
+const state = (page: Page) => page.locator(".bar-state");
+const dialog = (page: Page) => page.getByRole("dialog");
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+async function publish(page: Page): Promise<void> {
+  await button(page, "Publish").click();
+  await dialog(page).getByRole("button", { name: "Publish" }).click();
+  await expect(dialog(page).getByText("Your changes are live.")).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Close" }).click();
+  await expect(state(page)).toHaveText("Your changes are live");
+}
+
+test("the password opens the page that was asked for, and signing out closes it", async ({ page }) => {
+  await page.goto("/admin/story");
+  await expect(page).toHaveURL(/\/admin\/login\?from=/);
+  await expect(page.locator("form")).toHaveAttribute("method", "post");
+  await page.getByLabel("Password").fill("wrong");
+  await button(page, "Sign in").click();
+  await expect(page.getByText("Invalid password")).toBeVisible();
+  await page.getByLabel("Password").fill(PASSWORD);
+  await button(page, "Sign in").click();
+  await expect(page.getByRole("heading", { name: "Story" })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/story$/);
+  await button(page, "Sign out").click();
   await expect(page).toHaveURL(/\/admin\/login$/);
-  await page.goto("/admin/projects");
+  await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/login/);
 });
 
-for (const destination of [
-  "https://example.com",
-  "//example.com",
-  "javascript:document.documentElement.dataset.injected='yes'",
+for (const from of ["https://elsewhere.test", "//elsewhere.test", "/admin/..//elsewhere.test"]) {
+  test(`signing in never leads to ${from}`, async ({ page }) => {
+    await page.goto(`/admin/login?from=${encodeURIComponent(from)}`);
+    await page.getByLabel("Password").fill(PASSWORD);
+    await button(page, "Sign in").click();
+    await expect(page).toHaveURL("http://127.0.0.1:3100/admin");
+  });
+}
+
+test("a change shows in the preview, survives a reload, and is published once", async ({ page }) => {
+  const preview = await signIn(page, "/admin/story");
+  await expect(button(page, "Publish")).toBeDisabled();
+  const lesson = page.getByRole("group", { name: "The Java lesson" });
+  await lesson.getByLabel("Title").fill("So he taught me Java.");
+  await expect(preview.locator('.caption[data-scene="lesson"]')).toContainText("So he taught me Java.");
+  await expect(preview.locator('.caption[data-scene="lesson"]')).toBeVisible();
+  await expect(state(page)).toContainText("Unpublished changes");
+
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(lesson.getByLabel("Title")).toHaveValue("So he taught me Java.");
+  await publish(page);
+  const published = JSON.parse(readPublished("data/story.json"));
+  expect(published.scenes.lesson).toEqual({ ...story.scenes.lesson, title: "So he taught me Java." });
+  expect(published.scenes.intro).toEqual(story.scenes.intro);
+
+  await page.reload();
+  await expect(lesson.getByLabel("Title")).toHaveValue("So he taught me Java.");
+  await expect(state(page)).toHaveText("Everything is published");
+});
+
+test("missing words stop publishing and lead to the right place, and changes can be thrown away", async ({ page }) => {
+  await signIn(page, "/admin/experience");
+  await button(page, "Add a job").click();
+  await page.getByLabel("Company", { exact: true }).fill("Acme");
+  await page.getByRole("link", { name: "Skills" }).click();
+  await button(page, "Publish").click();
+  await expect(dialog(page).getByRole("heading", { name: "Not ready yet" })).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: "Publish" })).toBeDisabled();
+  await dialog(page).getByRole("link", { name: "Experience" }).click();
+  await button(page, "Acme").click();
+  await expect(page.getByText("Write something here").first()).toBeVisible();
+
+  await button(page, "Publish").click();
+  await dialog(page).getByRole("button", { name: "Throw the changes away" }).click();
+  await dialog(page).getByRole("button", { name: "Yes, throw them away" }).click();
+  await expect(button(page, "Acme")).toHaveCount(0);
+  await expect(state(page)).toHaveText("Everything is published");
+});
+
+test("a new project takes a place in the room, with its own video", async ({ page }) => {
+  // The room is built again twice, which takes a while without a graphics card.
+  test.slow();
+  const preview = await signIn(page);
+  await page.getByLabel("New project").fill("Gestura");
+  await button(page, "Add project").click();
+  await expect(page.getByRole("heading", { name: "Gestura", level: 1 })).toBeVisible();
+  await page.getByLabel("What it is").fill("Hand signs that control a computer.");
+  await page.getByLabel("Made with").fill("Python\nOpenCV");
+  await page.getByRole("button", { name: /^In the room/ }).click();
+  await expect(page.getByText("The room is full.")).toBeVisible();
+
+  await page.getByRole("link", { name: "All projects" }).click();
+  await page.locator(".map").getByRole("link", { name: "Within" }).click();
+  await page.getByRole("button", { name: /^In the list/ }).click();
+  await page.getByRole("link", { name: "All projects" }).click();
+  await page.getByRole("link", { name: "Gestura" }).click();
+  await page.getByRole("button", { name: /^In the room/ }).click();
+  await expect(button(page, "Task board")).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByLabel("Left", { exact: true }).fill("A camera watches the hand");
+  await page.getByLabel("Right", { exact: true }).fill("Signs become clicks");
+  await page.getByLabel("Add a video").setInputFiles("public/media/room/tapnshow.mp4");
+  await page.getByLabel("What the video shows").fill("A hand sign opening a window");
+  await expect(page.getByText("This video has sound")).toBeVisible();
+  await expect(preview.locator(".panel").getByRole("heading", { name: "Gestura" })).toBeVisible();
+  await expect.poll(() => preview.locator(".panel video").evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThan(0);
+
+  await publish(page);
+  const projects: { name: string; place: string; room?: { spot: string; clips: { src: string; poster: string; width: number; hasSound: boolean }[] } }[] = JSON.parse(readPublished("data/projects.json"));
+  const gestura = projects.find(({ name }) => name === "Gestura");
+  expect(gestura).toMatchObject({ place: "room", madeWith: ["Python", "OpenCV"], room: { spot: "shelf-right-3", clips: [{ width: 960, hasSound: true }] } });
+  expect(projects.find(({ name }) => name === "Within")?.place).toBe("list");
+  const [clip] = gestura?.room?.clips ?? [];
+  expect(readPublished(`public${clip.src}`).length).toBeGreaterThan(0);
+  expect(readPublished(`public${clip.poster}`).length).toBeGreaterThan(0);
+});
+
+test("choosing a taken place makes the two projects change places", async ({ page }) => {
+  await signIn(page, "/admin/projects/drawly");
+  await page.getByRole("button", { name: "Change places with Delify" }).click();
+  await expect(page.getByRole("button", { name: "Change places with Delify" })).toBeVisible();
+  await button(page, "Publish").click();
+  await expect(dialog(page).getByText("Projects: Delify, Drawly")).toBeVisible();
+});
+
+test("the résumé is checked and published", async ({ page }) => {
+  await signIn(page, "/admin/contact");
+  const input = page.getByLabel("Choose a new PDF");
+  await input.setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf") });
+  await expect(page.getByText("This is not a PDF")).toBeVisible();
+  await input.setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 new") });
+  await expect(page.getByRole("link", { name: "Open the new résumé" })).toBeVisible();
+  await publish(page);
+  expect(readPublished("public/resume.pdf")).toBe("%PDF-1.7 new");
+});
+
+test("a newer version published elsewhere is not lost", async ({ page }) => {
+  await signIn(page, "/admin/contact");
+  await page.getByLabel("Phone").fill("+216 00 000 000");
+  const profile = JSON.parse(readPublished("data/profile.json"));
+  const latest = { revision: "local", content: { ...allContent(), profile: { ...profile, location: "Tunis, Tunisia" } } };
+  await page.route("**/api/admin/publish", (route) => route.fulfill({ status: 409, json: { error: "changed", latest } }), { times: 1 });
+  await button(page, "Publish").click();
+  await dialog(page).getByRole("button", { name: "Publish" }).click();
+  await expect(dialog(page).getByText("Something newer was published")).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Keep editing" }).click();
+  await expect(page.getByLabel("Phone")).toHaveValue("+216 00 000 000");
+  await button(page, "Use the published version").click();
+  await expect(page.getByLabel("Location")).toHaveValue("Tunis, Tunisia");
+});
+
+function allContent(): object {
+  return Object.fromEntries(SECTION_IDS.map((id) => [id, JSON.parse(readPublished(`data/${id}.json`))]));
+}
+
+test("the preview never sends the contact form", async ({ page }) => {
+  let sent = false;
+  await page.route("**/api/contact", (route) => {
+    sent = true;
+    return route.fulfill({ json: { success: true } });
+  });
+  const preview = await signIn(page, "/admin/contact");
+  await preview.getByLabel("Your name").fill("Alex Morgan");
+  await preview.getByLabel("Email address").fill("alex@company.test");
+  await preview.getByLabel("What do you have in mind?").fill("A message long enough to send");
+  await preview.getByRole("button", { name: "Send message" }).click();
+  await page.waitForTimeout(500);
+  expect(sent).toBe(false);
+});
+
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 900, height: 700 },
+  { width: 390, height: 844 },
 ]) {
-  test(`login ignores unsafe return destination ${destination}`, async ({
-    page,
-  }) => {
-    await page.route("https://example.com/**", (route) =>
-      route.fulfill({ body: "external destination" }),
-    );
-    await page.goto(`/admin/login?from=${encodeURIComponent(destination)}`);
-    await page.getByLabel("Password", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Login", exact: true }).click();
-    await expect(page).toHaveURL("/admin");
-    expect(
-      await page.evaluate(() => document.documentElement.dataset.injected),
-    ).toBeUndefined();
+  test(`every screen fits ${width} by ${height}`, async ({ page }, testInfo) => {
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text());
+    });
+    await page.setViewportSize({ width, height });
+    await signIn(page);
+    for (const path of ["/admin", "/admin/projects/delify", "/admin/story", "/admin/experience", "/admin/skills", "/admin/background", "/admin/contact"]) {
+      await page.goto(path);
+      await expect(page.locator(".editor h1")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.locator(".editor").evaluate((editor) => editor.scrollWidth - editor.clientWidth)).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: testInfo.outputPath(`${path.replaceAll("/", "-")}.png`) });
+    }
+    if (width < 1160) {
+      await button(page, "Preview").click();
+      await expect(page.locator(".preview iframe")).toBeInViewport();
+      await button(page, "Back to editing").click();
+    }
+    expect(problems).toEqual([]);
   });
 }

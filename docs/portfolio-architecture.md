@@ -2,12 +2,12 @@
 
 ## The page
 
-`app/page.tsx` reads validated content through `lib/data.ts` and renders it on the server. From top to bottom:
+`app/page.tsx` reads validated content through `lib/data.ts` and renders `components/Portfolio.tsx` on the server. From top to bottom:
 
 1. `components/world/World.tsx`: the scrolling story and the room with the projects.
 2. `components/sections/`: experience, other projects, skills, school and community, contact.
 
-`lib/portfolio.ts` decides which projects stand in the room (they have a `room` entry), which ones go to "More things I built", and the order of the jobs.
+`lib/portfolio.ts` puts the projects of the room in order from left to right, sorts the rest by date, and writes dates and lists as words.
 
 ## Two halves: words and picture
 
@@ -32,29 +32,48 @@ The 3D code is a separate download that starts after the page is readable. If th
 | `labels.ts`, `overlay.ts` | Where the HTML goes on top of the picture. |
 | `quality.ts` | Lowers the sharpness when a device cannot keep up. |
 
-### Add a project to the room
-
-1. Add the clip and its poster to `public/media/room/`. Use demo data only.
-2. Give the project a `room` entry in `data/projects.json`: object, spot, colour, labels, summary, numbers, clips, made with.
-3. Every label must belong to a part listed for that object in `ROOM_OBJECTS`. The tests check this, and that the files exist.
-
 ### Add a new object
 
-1. Add its id and the parts that carry labels to `ROOM_OBJECTS` in `catalogue.ts`.
+Projects are added in the admin. Objects are drawn in code:
+
+1. Add its id and its parts to `ROOM_OBJECTS` in `catalogue.ts`. Every part gets a label.
 2. Build it in `objects/<id>.ts` with `defineObject` and register it in `objects/index.ts`.
-3. Give it a free spot from `ROOM_SPOTS`, or add a spot.
+3. Give the room one more spot in `ROOM_SPOTS`, so there is a place for it.
+4. Run `bun run pictures` to draw its small picture for the admin.
 
 ## Content
 
-Content lives in `data/*.json` and every file has a schema in `lib/types.ts`. A wrong file stops the build instead of reaching visitors. The words of the story are in `data/story.json`.
+Content lives in `data/*.json`, one file per section. `lib/content.ts` describes all of it: the build, the admin and the publishing API use the same rules. A wrong file stops the build instead of reaching visitors.
 
-These older project and site fields are still accepted because the admin uses them, but the page ignores them: `category`, `engineeringIntro`, `featured`, `media`, `gallery`, `featuredProjectIds`, `sectionOrder` and `theme`. They go away with the admin rework.
+A project has a `place`: `room`, `list` or `hidden`. Its `room` settings are kept when it leaves the room, so it can come back.
 
 The music in the Delify clip is licensed under CC BY 4.0, which asks for visible credit. The credit is part of the clip's data and shows next to its sound button. Do not remove it.
 
-## Admin and email
+## Admin
 
-Signed sessions, authorisation on every route, validation before publishing, and GitHub revisions that stop two edits from overwriting each other are unchanged. `/api/contact` sends the contact form.
+`/admin` edits everything the site shows, except the 3D objects.
+
+- **A draft, then one publish.** `DraftProvider` holds every change, keeps it in the browser (IndexedDB, including new videos), and publishes everything together as one commit.
+- **The preview is the real site.** `/admin/preview` renders the same `Portfolio` component in a frame, with the draft sent to it by `preview-channel.ts`.
+- **Screens** are listed in `lib/admin/screens.ts`, with the content each one edits. That list also decides which screen gets the "changed" dot and where a problem can be fixed.
+- **Fields** come from `components/admin/fields.tsx`. A field knows its path in the content, and finds its problem by that path.
+
+### Publishing
+
+`lib/admin/store.ts` has two ways to read and publish:
+
+- **On Vercel:** GitHub. A deployment edits the branch it was built from, so a preview never changes the live site. New files are uploaded first, then one commit has the changed sections, the new files, and the removal of videos nothing shows any more.
+- **While developing:** the files on your computer.
+
+If a section changed on GitHub after the draft began, nothing is overwritten: the server answers with the newer content, the draft moves on top of it, and the admin asks which version to keep.
+
+### Security
+
+Every API route checks the signed session by itself, and so does the workspace page. Uploads are limited to MP4, JPEG and the résumé PDF, in fixed folders, up to 4 MB, and their first bytes must match their type.
+
+## Email
+
+`/api/contact` sends the contact form with the provider from the environment variables.
 
 ## Checks
 
@@ -67,4 +86,4 @@ bun run test:e2e
 bun audit
 ```
 
-The browser tests open the page at four sizes, open projects with the mouse and the keyboard, follow the navigation, play a clip with sound, and check the page without 3D and without JavaScript. They never send email or publish content.
+The browser tests open the site and the admin at several sizes, open projects with the mouse and the keyboard, play a clip with sound, check the page without 3D and without JavaScript, and publish into a throwaway copy of the content (`ADMIN_CONTENT_DIR`). They never send email or reach GitHub.

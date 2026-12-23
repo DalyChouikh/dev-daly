@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ClipPlayer } from "@/components/world/ClipPlayer";
-import type { RoomProject } from "@/lib/portfolio";
+import type { RoomClip, RoomProject } from "@/lib/content";
 import { listInWords } from "@/lib/portfolio";
-import type { RoomClip } from "@/lib/types";
 
 interface ProjectPanelProps {
   project: RoomProject | null;
@@ -40,7 +39,7 @@ export function ProjectPanel({ project, onClose, onNext }: ProjectPanelProps) {
       {shown ? (
         <>
           <h2>{shown.name}</h2>
-          <p className="panel-summary">{shown.room.summary}</p>
+          <p className="panel-summary">{shown.summary}</p>
           {shown.room.numbers.length > 0 ? (
             <ul className="panel-numbers">
               {shown.room.numbers.map(({ value, label }) => (
@@ -69,7 +68,7 @@ export function ProjectPanel({ project, onClose, onNext }: ProjectPanelProps) {
           <div className="panel-clips" data-layout={clipLayout(shown.room.clips)}>
             {isOpen ? shown.room.clips.map((clip) => <ClipPlayer key={clip.src} clip={clip} />) : null}
           </div>
-          <p className="panel-stack">Made with {listInWords(shown.room.madeWith)}</p>
+          <p className="panel-stack">Made with {listInWords(shown.madeWith)}</p>
         </>
       ) : null}
     </section>

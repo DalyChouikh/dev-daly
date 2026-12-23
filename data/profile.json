@@ -1,31 +1,12 @@
 {
   "name": "Mohamed Ali Chouikh",
   "displayName": "Daly Chouikh",
-  "introduction": "Software and AI engineer in Monastir, Tunisia. I open things, and I build them.",
-  "bio": [
-    "I’m Daly Chouikh, a software and AI engineer in Monastir, Tunisia. Tell me what you’re building."
-  ],
   "title": "Software & AI Engineer",
-  "tagline": "Software Engineer @ISSATSO | Golang | NestJS | AI/ML | DevOps Enthusiast | Open for New Opportunities",
-  "summary": "Final-year software engineering student (National Engineering Diploma, July 2027). Since 2024 I have built backend, web and AI software across 3 internships and 5+ freelance projects: a multitenant SaaS on Next.js and PostgreSQL, Go services with worker pools, an assistant with 23+ tools, and a fine-tuned Gemma model.",
+  "location": "Monastir, Tunisia",
+  "introduction": "Software and AI engineer in Monastir, Tunisia. I open things, and I build them.",
+  "invitation": "I’m Daly Chouikh, a software and AI engineer in Monastir, Tunisia. Tell me what you’re building.",
   "email": "chouikhdaly215@gmail.com",
   "phone": "+216 92 871 542",
-  "location": "Monastir, Tunisia",
-  "socialLinks": {
-    "linkedin": "https://www.linkedin.com/in/mohamedali-chouikh/",
-    "github": "https://github.com/DalyChouikh",
-    "portfolio": "https://www.dev-daly.tn"
-  },
-  "avatarUrl": "/images/avatar.png",
-  "resumeUrl": "/resume.pdf",
-  "stats": [
-    {
-      "value": "3",
-      "label": "internships"
-    },
-    {
-      "value": "5+",
-      "label": "freelance projects"
-    }
-  ]
+  "linkedin": "https://www.linkedin.com/in/mohamedali-chouikh/",
+  "github": "https://github.com/DalyChouikh"
 }

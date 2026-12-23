@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { RoomClip } from "@/lib/content";
 import { wantsLessMotion } from "@/lib/motion";
-import type { RoomClip } from "@/lib/types";
 
 /** A looping clip. It starts silent and offers its sound if it has any. Rendered after a click, so never on the server. */
 export function ClipPlayer({ clip }: { clip: RoomClip }) {

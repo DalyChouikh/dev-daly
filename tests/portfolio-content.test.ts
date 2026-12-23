@@ -1,194 +1,108 @@
-import { describe, expect, test } from "bun:test";
-import projects from "@/data/projects.json";
-import profile from "@/data/profile.json";
-import site from "@/data/site.json";
-import { formatDateRange, getOtherProjects, getRoomProjects, listInWords, normalizeContentText, sortExperience } from "@/lib/portfolio";
-import { AdminSaveRequestSchema, DraftProjectSchema, ProfileSchema, ProjectSchema, RoomDisplaySchema, SiteConfigSchema } from "@/lib/types";
-import type { Experience, Project } from "@/lib/types";
+import { describe, expect, setSystemTime, test } from "bun:test";
+import { type Content, ContentSchema, type Project, type RoomProject } from "@/lib/content";
+import { getContent } from "@/lib/data";
+import { formatPeriod, getListedProjects, getRoomProjects, listInWords, newestFirst, signatureOf } from "@/lib/portfolio";
+import { ROOM_SPOTS } from "@/lib/world/catalogue";
 
-const legacyProject = DraftProjectSchema.parse(projects[0]);
-const image = {
-  type: "image",
-  src: "/images/projects/within-board.png",
-  alt: "Within task board with its AI copilot panel open",
-  width: 1440,
-  height: 560,
-} as const;
-const video = {
-  type: "video",
-  src: "/media/projects/tapnshow-launch.mp4",
-  poster: "/images/projects/tapnshow-poster.jpg",
-  alt: "TapNShow meeting invitation and attendance walkthrough",
-  width: 1920,
-  height: 1080,
-} as const;
+const content = getContent();
+const [first, second] = getRoomProjects(content.projects);
 
-function project(id: string, year: string, featured = false): Project {
-  return { ...legacyProject, id, year, featured };
+/** Where the problems are when the content changes like this. */
+function problemsOf(changes: Partial<Content>): string[] {
+  const result = ContentSchema.safeParse({ ...content, ...changes });
+  return result.success ? [] : result.error.issues.map(({ path }) => path.join("."));
 }
 
-function role(id: string, dateRange: string): Experience {
-  return { id, dateRange, company: id, companyUrl: "", title: "Engineer", location: "Sousse", bullets: [] };
-}
-
-describe("projects in the room and outside it", () => {
-  const room = RoomDisplaySchema.parse({
-    object: "easel",
-    spot: "shelf-left-1",
-    colour: "#ffb8a3",
-    summary: "One whiteboard on two computers.",
-    madeWith: ["Java"],
-    labels: { left: "Your computer" },
-    clips: [{ src: "/media/room/drawly.mp4", poster: "/media/room/drawly.jpg", alt: "Two windows", width: 16, height: 9 }],
+describe("projects on the page", () => {
+  test("stand in the room from left to right, and the list starts with the newest", () => {
+    const xs: number[] = getRoomProjects(content.projects).map(({ room }) => ROOM_SPOTS[room.spot].position[0]);
+    expect(xs[0]).toBe(Math.min(...xs));
+    expect(xs.at(-1)).toBeGreaterThan(5);
+    const years = getListedProjects(content.projects).map(({ year }) => year);
+    expect(years).toEqual(years.toSorted().toReversed());
   });
 
-  test("keeps the published order, uses the display name and leaves the other projects for the list", () => {
-    const entries = [
-      { ...project("plain-old", "2023"), room: undefined },
-      { ...project("easel", "2025"), displayTitle: "Drawly", room },
-      { ...project("plain-new", "2026"), room: undefined },
-    ];
-    expect(getRoomProjects(entries).map(({ id, name }) => [id, name])).toEqual([["easel", "Drawly"]]);
-    expect(getOtherProjects(entries).map(({ id }) => id)).toEqual(["plain-new", "plain-old"]);
-  });
-
-  test("refuses two projects in the same place", () => {
-    expect(() => getRoomProjects([{ ...project("a", "2025"), room }, { ...project("b", "2025"), room }])).toThrow('b and a are both placed on "shelf-left-1"');
-  });
-
-  test("rejects labels for parts the object does not have, and unknown objects", () => {
-    expect(RoomDisplaySchema.safeParse({ ...room, labels: { antenna: "Nope" } }).success).toBe(false);
-    expect(RoomDisplaySchema.safeParse({ ...room, object: "spaceship" }).success).toBe(false);
-  });
-
-  test("survives publishing through the admin schema", () => {
-    const entry = { ...legacyProject, room };
-    expect(AdminSaveRequestSchema.parse({ section: "projects", data: [entry] }).data).toEqual([entry]);
+  test("hidden projects show nowhere", () => {
+    const projects = content.projects.map((project): Project => ({ ...project, place: "hidden" }));
+    expect([...getRoomProjects(projects), ...getListedProjects(projects)]).toEqual([]);
   });
 });
 
-describe("career ordering", () => {
-  test("places ongoing roles first, then completed and future roles by newest start month", () => {
-    const entries = Object.freeze([
-      role("old", "Feb 2024 — June 2024"),
-      role("newer-ongoing", "Sept 2024 — Present"),
-      role("last-summer", "July 2025 — Aug 2025"),
-      role("latest", "July 2026 — Aug 2026"),
-      role("future", "January 2030 — March 2030"),
-      role("older-ongoing", "November 2022 — present"),
-    ]);
-    expect(sortExperience(entries).map(({ id }) => id)).toEqual([
-      "newer-ongoing", "older-ongoing", "future", "latest", "last-summer", "old",
-    ]);
-    expect(entries[0].id).toBe("old");
+describe("content rules", () => {
+  const withRoom = (room: Partial<RoomProject["room"]>): Project[] => [{ ...first, room: { ...first.room, ...room } }];
+
+  test("an object, a spot and an id belong to one project", () => {
+    const copy = { ...second, id: first.id, room: { ...second.room, object: first.room.object, labels: first.room.labels, spot: first.room.spot } };
+    expect(problemsOf({ projects: [first, copy] })).toEqual(["1.id", "1.room.object", "1.room.spot"].map((path) => `projects.${path}`));
   });
 
-  test("parses abbreviated, full, and Sept month names with stable equal-date roles", () => {
-    const entries = [
-      role("july", "July 2025 – Aug 2025"),
-      role("sept", "Sept 2025 - Dec 2025"),
-      role("september", "September 2025 — December 2025"),
-      role("october", "Oct 2025 — Nov 2025"),
-    ];
-    expect(sortExperience(entries).map(({ id }) => id)).toEqual(["october", "sept", "september", "july"]);
+  test("every part of an object needs a label, and unknown parts are refused", () => {
+    const [part] = Object.keys(first.room.labels);
+    expect(problemsOf({ projects: withRoom({ labels: { ...first.room.labels, [part]: " " } }) })).toEqual([`projects.0.room.labels.${part}`]);
+    expect(problemsOf({ projects: withRoom({ labels: { ...first.room.labels, antenna: "x" } }) })).toEqual(["projects.0.room.labels.antenna"]);
   });
 
-  test("keeps invalid dates stable at the end instead of treating them as current", () => {
-    const entries = [role("invalid-ongoing", "TBD — Present"), role("invalid", "Not a date"), role("valid", "May 2024 — June 2024"), role("invalid-month", "Smarch 2099 — Present")];
-    expect(sortExperience(entries).map(({ id }) => id)).toEqual(["valid", "invalid-ongoing", "invalid", "invalid-month"]);
+  test("clips can only come from the media folder", () => {
+    for (const src of ["https://elsewhere.test/a.mp4", "/media/room/../../secret.mp4", "/media/room/a.webm"]) {
+      expect(problemsOf({ projects: withRoom({ clips: [{ ...first.room.clips[0], src }] }) })).toEqual(["projects.0.room.clips.0.src"]);
+    }
+  });
+
+  test("unfinished room settings do not block a project outside the room", () => {
+    const parsed = ContentSchema.parse({ ...content, projects: [{ ...first, place: "list", room: { ...first.room, clips: [] } }] });
+    expect(parsed.projects[0].room).toBeUndefined();
+    expect(ContentSchema.parse({ ...content, projects: [{ ...first, place: "hidden" }] }).projects[0].room).toEqual(first.room);
+  });
+
+  test("a period cannot end before it starts", () => {
+    const [job] = content.experience;
+    const problems = (start: string, end: string | null) => problemsOf({ experience: [{ ...job, start, end }] });
+    expect(problems("2026-07", "2026-06")).toEqual(["experience.0.end"]);
+    expect(problems("2026-07", "2025")).toEqual(["experience.0.end"]);
+    expect(problems("2026-07", "2026")).toEqual([]);
+    expect(problems("2026", null)).toEqual([]);
+    expect(problems("July", null)).toEqual(["experience.0.start"]);
+  });
+
+  test("links must be web links, and empty scenes are noticed", () => {
+    const link = ["javascript", "alert(1)"].join(":");
+    expect(problemsOf({ profile: { ...content.profile, github: link } })).toEqual(["profile.github"]);
+    const scenes = { ...content.story.scenes, phones: { title: "", text: " " } };
+    expect(problemsOf({ story: { ...content.story, scenes } })).toEqual(["story.scenes.phones.title"]);
   });
 });
 
 describe("plain wording", () => {
-  test("writes lists and date ranges the way people say them", () => {
+  test("writes periods the way people say them", () => {
+    setSystemTime(new Date("2026-12-23"));
+    expect(formatPeriod({ start: "2024-09", end: null })).toBe("September 2024 to now");
+    expect(formatPeriod({ start: "2026-07", end: "2026-08" })).toBe("July to August 2026");
+    expect(formatPeriod({ start: "2025-12", end: "2026-02" })).toBe("December 2025 to February 2026");
+    expect(formatPeriod({ start: "2021", end: "2024" })).toBe("2021 to 2024");
+    expect(formatPeriod({ start: "2024", end: "2027-07" })).toBe("2024 to July 2027 (expected)");
+    expect(formatPeriod({ start: "2024-05", end: "2024-05" })).toBe("May 2024");
+    setSystemTime();
+  });
+
+  test("does not break on dates that are still being typed", () => {
+    expect(formatPeriod({ start: "", end: null })).toBe(" to now");
+    expect(formatPeriod({ start: "-07", end: "20" })).toBe("-07 to 20");
+  });
+
+  test("writes lists and the signature as sentences", () => {
     expect(listInWords(["Go", "React", "PostgreSQL"])).toBe("Go, React and PostgreSQL");
-    expect(listInWords(["Go"])).toBe("Go");
-    expect(formatDateRange("Sept 2024 — Present")).toBe("Sept 2024 to now");
-    expect(formatDateRange("July 2026 – Aug 2026")).toBe("July 2026 to Aug 2026");
-  });
-});
-
-describe("content text normalization", () => {
-  test("repairs words split across PDF lines and collapses prose whitespace", () => {
-    expect(normalizeContentText("  Google OAuth, cus-\ntomizable QR codes,\r\nand link\t analytics.  ")).toBe("Google OAuth, customizable QR codes, and link analytics.");
-    expect(normalizeContentText("initiated\nTapNShow for meeting coordination")).toBe("initiated TapNShow for meeting coordination");
+    expect(signatureOf({ displayName: "Daly Chouikh", title: "Software & AI Engineer", location: "Monastir, Tunisia" })).toBe(
+      "Daly Chouikh, software and AI engineer in Monastir, Tunisia",
+    );
   });
 
-  test("preserves intentional in-line hyphens and punctuation", () => {
-    expect(normalizeContentText("Built multi-tenant, real-time tools — with 15+ projects.")).toBe("Built multi-tenant, real-time tools — with 15+ projects.");
-    expect(normalizeContentText("\n \t")).toBe("");
-  });
-});
-
-describe("project presentation contracts", () => {
-  test("preserves optional presentation data through the admin publishing schema", () => {
-    const project = { ...legacyProject, displayTitle: "Within", category: "AI & productivity", engineeringIntro: "A task board with an AI copilot.", featured: true, media: video, gallery: [image] };
-    const result = AdminSaveRequestSchema.parse({ section: "projects", data: [project] });
-
-    expect(result.data).toEqual([project]);
-  });
-
-  test("accepts legacy projects and generated drafts without presentation metadata", () => {
-    expect(ProjectSchema.parse(legacyProject)).toEqual(legacyProject);
-    expect(DraftProjectSchema.parse(legacyProject)).toEqual(legacyProject);
-  });
-
-  test("keeps image media without requiring a video poster", () => {
-    const project = { ...legacyProject, media: image };
-    expect(ProjectSchema.parse(project)).toEqual(project);
-  });
-
-  test("requires a poster before publishing a video", () => {
-    const { poster, ...withoutPoster } = video;
-    expect(poster).toBeTruthy();
-    expect(ProjectSchema.safeParse({ ...legacyProject, media: withoutPoster }).success).toBe(false);
-  });
-
-  test.each([0, -1, 2.5])("rejects invalid intrinsic media dimensions: %s", (dimension) => {
-    expect(ProjectSchema.safeParse({ ...legacyProject, media: { ...image, width: dimension } }).success).toBe(false);
-    expect(ProjectSchema.safeParse({ ...legacyProject, media: { ...video, height: dimension } }).success).toBe(false);
-  });
-
-  test("limits project galleries to validated images", () => {
-    expect(ProjectSchema.safeParse({ ...legacyProject, gallery: [video] }).success).toBe(false);
-  });
-
-  test.each([
-    "https://cdn.example.com/project.png",
-    "javascript:alert(1)",
-    "//cdn.example.com/project.png",
-    "images/project.png",
-    "/images/../private.png",
-    "/images/./project.png",
-    "/images/%2e%2e/private.png",
-    "/images/%2E%2E%2Fprivate.png",
-    "/images/%252e%252e/private.png",
-    "/images\\project.png",
-    "/images/%5cproject.png",
-    "/images/project.png?download=1",
-    "/images/project.png#preview",
-    "/images/project.png%3fdownload=1",
-  ])("rejects unsafe public media paths: %s", (src) => {
-    expect(ProjectSchema.safeParse({ ...legacyProject, media: { ...image, src } }).success).toBe(false);
-    expect(ProjectSchema.safeParse({ ...legacyProject, media: { ...video, poster: src } }).success).toBe(false);
-    expect(ProjectSchema.safeParse({ ...legacyProject, gallery: [{ ...image, src }] }).success).toBe(false);
-  });
-
-  test("defaults legacy site configuration to featured flags", () => {
-    const { sectionOrder, theme, resumeUrl, navItems } = site;
-    const result = SiteConfigSchema.parse({ sectionOrder, theme, resumeUrl, navItems });
-    expect(result).toEqual({ sectionOrder, theme, resumeUrl, navItems, featuredProjectIds: [] });
-  });
-});
-
-describe("editable profile presentation", () => {
-  test("keeps approved display copy when publishing profile data", () => {
-    const content = { ...profile, displayName: "Daly Chouikh", introduction: "Software & AI engineer in Tunisia.", bio: ["A software and AI engineer based in Monastir, Tunisia."] };
-    expect(AdminSaveRequestSchema.parse({ section: "profile", data: content }).data).toEqual(content);
-  });
-
-  test("keeps the legacy profile payload valid without display copy", () => {
-    const legacyProfile = { ...profile, displayName: undefined, introduction: undefined, bio: undefined };
-    expect(ProfileSchema.parse(legacyProfile)).toEqual(legacyProfile);
+  test("puts current work first, then the newest", () => {
+    const periods = [
+      { start: "2024-02", end: "2024-06" },
+      { start: "2024-09", end: null },
+      { start: "2026-07", end: "2026-08" },
+      { start: "2025-07", end: "2025-08" },
+    ];
+    expect(newestFirst(periods).map(({ start }) => start)).toEqual(["2024-09", "2026-07", "2025-07", "2024-02"]);
   });
 });

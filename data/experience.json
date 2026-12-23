@@ -5,7 +5,8 @@
     "companyUrl": "https://www.upwork.com/freelancers/~017bed00e9fb73f753",
     "title": "Freelance AI & Software Engineer",
     "location": "Remote",
-    "dateRange": "Sept 2024 — Present",
+    "start": "2024-09",
+    "end": null,
     "summary": "5+ projects for international clients, from requirements to handoff.",
     "bullets": [
       "Turned business requirements into TypeScript services and REST APIs that went to production.",
@@ -18,7 +19,8 @@
     "companyUrl": "https://savagesse.com/",
     "title": "Software Engineer Intern",
     "location": "Remote",
-    "dateRange": "July 2026 — Aug 2026",
+    "start": "2026-07",
+    "end": "2026-08",
     "summary": "SavAcademy, one deployment that gives each football academy its own website, in French and Arabic.",
     "bullets": [
       "Built a multitenant platform for football academies with Next.js, React and PostgreSQL: players, teams, attendance, payments and competitions.",
@@ -33,7 +35,8 @@
     "companyUrl": "https://insimplo.de/",
     "title": "AI & Software Engineer Intern",
     "location": "Monastir, Tunisia",
-    "dateRange": "July 2025 — Aug 2025",
+    "start": "2025-07",
+    "end": "2025-08",
     "summary": "StoryGenAI, a Gemma 3 4B model I fine-tuned to turn features into user stories and subtasks.",
     "bullets": [
       "Fine-tuned a small Gemma model to write user stories and subtasks for backend, frontend and design work.",
@@ -47,7 +50,8 @@
     "companyUrl": "https://www.proxym-group.com/",
     "title": "Software Engineer Intern",
     "location": "Sousse, Tunisia",
-    "dateRange": "Feb 2024 — June 2024",
+    "start": "2024-02",
+    "end": "2024-06",
     "summary": "A crowdfunding platform for startups and investors, on web and mobile.",
     "bullets": [
       "Built the web app in React, the mobile app in React Native and the backend in NestJS with PostgreSQL.",

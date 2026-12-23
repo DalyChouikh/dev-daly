@@ -42,7 +42,7 @@ export function isValidAdminSession(token: string | undefined): boolean {
 export function requireAdmin(request: Request): Response | null {
   const token = new NextRequest(request.url, { headers: request.headers }).cookies.get(ADMIN_COOKIE_NAME)?.value;
   if (isValidAdminSession(token)) return null;
-  return Response.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  return Response.json({ error: "You are signed out. Sign in again in another tab, then come back and try again. Your changes are still here." }, { status: 401 });
 }
 
 /** Keeps login and logout cookie attributes consistent in each environment. */

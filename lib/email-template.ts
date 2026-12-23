@@ -1,6 +1,7 @@
 import { formatISO } from "date-fns";
 import profileData from "@/data/profile.json";
-import type { ContactForm, Profile } from "./types";
+import type { Profile } from "./content";
+import type { ContactForm } from "./types";
 
 const profile: Pick<Profile, "name" | "displayName" | "title"> = profileData;
 
@@ -50,7 +51,7 @@ export function buildContactEmailHtml(
     options.siteUrl ?? process.env.NEXT_PUBLIC_APP_URL,
   );
   const timestamp = formatISO(options.receivedAt ?? new Date());
-  const identity = escapeHtml(profile.displayName || profile.name);
+  const identity = escapeHtml(profile.displayName);
   const title = escapeHtml(profile.title);
   const name = escapeHtml(form.name);
   const email = escapeHtml(form.email);
@@ -146,7 +147,7 @@ export function buildContactEmailText(
   );
   const timestamp = formatISO(options.receivedAt ?? new Date());
 
-  return `${profile.displayName || profile.name}
+  return `${profile.displayName}
 ${profile.title}
 
 New contact message

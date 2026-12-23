@@ -1,13 +1,13 @@
+import type { SkillGroup } from "@/lib/content";
 import { listInWords } from "@/lib/portfolio";
-import type { SkillCategory } from "@/lib/types";
 
 /** Tools by area, written out so they can be read and searched. */
-export function Skills({ categories }: { categories: readonly SkillCategory[] }) {
+export function Skills({ heading, groups }: { heading: string; groups: readonly SkillGroup[] }) {
   return (
     <section className="block" id="skills">
-      <h2>What’s in my toolbox</h2>
+      <h2>{heading}</h2>
       <dl className="toolbox">
-        {categories.map(({ category, items }) => (
+        {groups.map(({ category, items }) => (
           <div key={category} data-skills={category}>
             <dt>{category}</dt>
             <dd>{listInWords(items)}</dd>

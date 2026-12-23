@@ -1,10 +1,10 @@
 [
   {
     "id": "issatso-masters",
-    "institution": "Higher Institute of Applied Sciences and Technology of Sousse",
-    "location": "Sousse, Tunisia",
     "degree": "National Engineering Diploma in Software Engineering",
-    "dateRange": "2024 — July 2027 (Expected)",
+    "institution": "Higher Institute of Applied Sciences and Technology of Sousse",
+    "start": "2024",
+    "end": "2027-07",
     "coursework": [
       "Distributed Systems",
       "Artificial Intelligence",
@@ -14,10 +14,10 @@
   },
   {
     "id": "issatso-bachelors",
-    "institution": "Higher Institute of Applied Sciences and Technology of Sousse",
-    "location": "Sousse, Tunisia",
     "degree": "Bachelor's Degree in Computer Science",
-    "dateRange": "2021 — 2024",
+    "institution": "Higher Institute of Applied Sciences and Technology of Sousse",
+    "start": "2021",
+    "end": "2024",
     "coursework": [
       "Computer Science Fundamentals",
       "Algorithms",

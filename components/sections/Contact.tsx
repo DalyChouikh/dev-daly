@@ -1,17 +1,15 @@
 import { ContactForm } from "@/components/sections/ContactForm";
-import type { Profile } from "@/lib/types";
+import { type Profile, RESUME_URL } from "@/lib/content";
 
 /** The invitation to write, with the contact form and direct links. */
-export function Contact({ profile, resumeUrl }: { profile: Profile; resumeUrl: string }) {
-  const { bio = [], email, phone, socialLinks } = profile;
+export function Contact({ heading, profile }: { heading: string; profile: Profile }) {
+  const { invitation, email, phone, linkedin, github } = profile;
   return (
     <section className="block block-blue" id="contact">
-      <h2>Got something to open?</h2>
+      <h2>{heading}</h2>
       <div className="columns">
         <div className="contact-intro">
-          {bio.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
+          <p>{invitation}</p>
           <ul>
             <li>
               <a href={`mailto:${email}`}>{email}</a>
@@ -20,13 +18,13 @@ export function Contact({ profile, resumeUrl }: { profile: Profile; resumeUrl: s
               <a href={`tel:${phone.replace(/[^\d+]/gu, "")}`}>{phone}</a>
             </li>
             <li>
-              <a href={socialLinks.linkedin}>LinkedIn</a>
+              <a href={linkedin}>LinkedIn</a>
             </li>
             <li>
-              <a href={socialLinks.github}>GitHub</a>
+              <a href={github}>GitHub</a>
             </li>
             <li>
-              <a href={resumeUrl}>Résumé (PDF)</a>
+              <a href={RESUME_URL}>Résumé (PDF)</a>
             </li>
           </ul>
         </div>

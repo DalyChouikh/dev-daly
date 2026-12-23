@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { getProfile } from "@/lib/data";
+import { getContent } from "@/lib/data";
 import "./globals.css";
 
 const hankenGrotesk = localFont({
@@ -17,26 +17,9 @@ const grandstander = localFont({
   display: "swap",
 });
 
-// Only the admin uses these two, so visitors do not download them.
-const inter = localFont({
-  src: "./fonts/inter-latin.woff2",
-  variable: "--font-inter",
-  weight: "400 600",
-  display: "swap",
-  preload: false,
-});
-
-const jetbrainsMono = localFont({
-  src: "./fonts/jetbrains-mono-latin.woff2",
-  variable: "--font-jetbrains-mono",
-  weight: "400 500",
-  display: "swap",
-  preload: false,
-});
-
-const profile = getProfile();
+const { profile } = getContent();
 const title = `${profile.name} | ${profile.title}`;
-const description = profile.introduction ?? profile.summary;
+const description = profile.introduction;
 
 export const viewport: Viewport = { themeColor: "#ffc83d" };
 
@@ -64,7 +47,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: "/",
-    siteName: `${profile.displayName ?? profile.name}’s portfolio`,
+    siteName: `${profile.displayName}’s portfolio`,
     title,
     description,
     images: [
@@ -96,9 +79,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${hankenGrotesk.variable} ${grandstander.variable} ${inter.variable} ${jetbrainsMono.variable} scroll-smooth`}
+      className={`${hankenGrotesk.variable} ${grandstander.variable}`}
     >
-      <body className="min-h-screen bg-background font-body text-on-surface antialiased">
+      <body>
         {children}
       </body>
     </html>

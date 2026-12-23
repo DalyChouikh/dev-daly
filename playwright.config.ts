@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { CONTENT_FOLDER } from "./e2e/content-folder";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -18,9 +19,8 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       ADMIN_PASSWORD: "portfolio-browser-test-password",
-      GITHUB_TOKEN: "browser-tests-disable-real-github-access",
-      GITHUB_REPO_OWNER: "test-owner",
-      GITHUB_REPO_NAME: "test-repo",
+      // Publishing writes files here, so no test ever reaches GitHub.
+      ADMIN_CONTENT_DIR: CONTENT_FOLDER,
     },
   },
 });

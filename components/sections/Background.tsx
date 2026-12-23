@@ -1,38 +1,39 @@
-import { formatDateRange, listInWords } from "@/lib/portfolio";
-import type { Certification, Education, Language, Leadership } from "@/lib/types";
+import type { Certification, Community, Education, Language } from "@/lib/content";
+import { formatPeriod, listInWords, newestFirst } from "@/lib/portfolio";
 
 interface BackgroundProps {
+  heading: string;
   education: readonly Education[];
-  leadership: readonly Leadership[];
+  community: readonly Community[];
   certifications: readonly Certification[];
   languages: readonly Language[];
 }
 
 /** School, community work, certificates and spoken languages. */
-export function Background({ education, leadership, certifications, languages }: BackgroundProps) {
+export function Background({ heading, education, community, certifications, languages }: BackgroundProps) {
   return (
     <section className="block block-yellow" id="background">
-      <h2>School and community</h2>
+      <h2>{heading}</h2>
       <div className="columns">
         <div>
-          {education.map(({ id, degree, institution, dateRange, coursework }) => (
+          {newestFirst(education).map(({ id, degree, institution, start, end, coursework }) => (
             <article key={id} data-education={id}>
               <h3>{degree}</h3>
               <p>
-                {institution}, {formatDateRange(dateRange)}
+                {institution}, {formatPeriod({ start, end })}
               </p>
-              <p className="quiet">{listInWords(coursework)}</p>
+              {coursework.length > 0 ? <p className="quiet">{listInWords(coursework)}</p> : null}
             </article>
           ))}
         </div>
         <div>
-          {leadership.map(({ id, organization, organizationUrl, role, dateRange, bullets }) => (
+          {newestFirst(community).map(({ id, organization, organizationUrl, role, start, end, bullets }) => (
             <article key={id}>
               <h3>
-                <a href={organizationUrl}>{organization}</a>
+                {organizationUrl ? <a href={organizationUrl}>{organization}</a> : organization}
               </h3>
               <p>
-                {role}, {formatDateRange(dateRange)}
+                {role}, {formatPeriod({ start, end })}
               </p>
               <ul>
                 {bullets.map((bullet) => (

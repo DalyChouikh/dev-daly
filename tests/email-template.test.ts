@@ -70,12 +70,6 @@ describe("contact email identity and content", () => {
     expect(text).toContain(profile.title);
   });
 
-  test("uses the full profile name when no display name is set", () => {
-    Object.assign(profile, { displayName: "", name: "Full & Formal Name" });
-    expect(buildContactEmailHtml(form)).toContain("Full &amp; Formal Name");
-    expect(buildContactEmailText(form)).toContain("Full & Formal Name");
-  });
-
   test("keeps section labels readable without uppercase tracked captions", () => {
     const html = buildContactEmailHtml(form);
     expect(html).not.toContain("Portfolio / Contact");

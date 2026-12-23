@@ -3,13 +3,19 @@
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ProjectPanel } from "@/components/world/ProjectPanel";
+import { type Profile, RESUME_URL, type RoomProject, type Story } from "@/lib/content";
 import { wantsLessMotion } from "@/lib/motion";
-import type { RoomProject } from "@/lib/portfolio";
-import type { NavItem, Story } from "@/lib/types";
+import { signatureOf } from "@/lib/portfolio";
 import type { World as WorldEngine } from "@/lib/world";
 import { ROOM_SPOTS } from "@/lib/world/catalogue";
 import { momentAtDesk, PROJECTS_AT, STORY_SCENE_IDS, storyScreen, type StorySceneId } from "@/lib/world/timeline";
 
+const NAV_ITEMS = [
+  { id: "story", label: "My story" },
+  { id: "projects", label: "Projects" },
+  { id: "experience", label: "Experience" },
+  { id: "contact", label: "Contact" },
+];
 /** Navigation targets that are moments of the story instead of sections further down. */
 const STORY_STOPS = new Map([
   ["story", 0],
@@ -24,11 +30,7 @@ type Status = "loading" | "ready" | "unavailable";
 interface WorldProps {
   story: Story;
   projects: readonly RoomProject[];
-  navItems: readonly NavItem[];
-  resumeUrl: string;
-  name: string;
-  /** Shown under the introduction, for example "Daly Chouikh, engineer in Monastir". */
-  signature: string;
+  profile: Profile;
   /** The same projects as a plain list, for search engines and browsers without 3D. */
   children: ReactNode;
 }
@@ -38,8 +40,14 @@ function need<Element>(element: Element | null | undefined): Element {
   return element;
 }
 
+/** Everything the 3D draws by itself. The rest are words, which React changes without starting the 3D again. */
+const sceneryOf = (story: Story, projects: readonly RoomProject[]) => ({
+  word: story.word,
+  projects: projects.map(({ id, room: { object, spot, colour } }) => ({ id, object, spot, colour })),
+});
+
 /** The scrolling story and the 3D room. The words are plain HTML, the picture loads on top of them. */
-export function World({ story, projects, navItems, resumeUrl, name, signature, children }: WorldProps) {
+export function World({ story, projects, profile, children }: WorldProps) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -53,11 +61,20 @@ export function World({ story, projects, navItems, resumeUrl, name, signature, c
   const [tags] = useState(() => new Map<string, HTMLElement>());
   const [status, setStatus] = useState<Status>("loading");
   const [openId, setOpenId] = useState<string | null>(null);
+  /** For the 3D, which can start again while a project is open. */
+  const latestOpenId = useRef<string | null>(null);
   const [travelling, setTravelling] = useState(false);
   const openProject = projects.find(({ id }) => id === openId) ?? null;
+  const signature = signatureOf(profile);
+
+  // Only the admin's preview ever changes the scenery.
+  const nextScenery = sceneryOf(story, projects);
+  const [scenery, setScenery] = useState(nextScenery);
+  if (JSON.stringify(scenery) !== JSON.stringify(nextScenery)) setScenery(nextScenery);
 
   const show = useCallback((id: string | null) => {
     engine.current?.open(id);
+    latestOpenId.current = id;
     setOpenId(id);
   }, []);
 
@@ -86,7 +103,7 @@ export function World({ story, projects, navItems, resumeUrl, name, signature, c
         lines: need(lines.current),
         captions,
         tags,
-        projects: projects.map(({ id, room }) => ({ id, object: room.object, spot: room.spot, colour: room.colour })),
+        projects: scenery.projects,
         displayFont,
         reducedMotion: wantsLessMotion(),
         onPick: show,
@@ -96,6 +113,7 @@ export function World({ story, projects, navItems, resumeUrl, name, signature, c
         return;
       }
       engine.current = world;
+      if (latestOpenId.current) world.open(latestOpenId.current);
       setStatus("ready");
     }
     // Without WebGL the plain list of projects takes over.
@@ -109,7 +127,7 @@ export function World({ story, projects, navItems, resumeUrl, name, signature, c
       engine.current?.dispose();
       engine.current = null;
     };
-  }, [projects, show, captions, tags]);
+  }, [scenery, show, captions, tags]);
 
   useEffect(() => {
     if (!openId) return;
@@ -173,16 +191,16 @@ export function World({ story, projects, navItems, resumeUrl, name, signature, c
         <canvas ref={canvas} className="world-canvas" aria-hidden="true" />
 
         <header className="world-header">
-          <a href="#story" className="world-logo" onClick={(event) => travel(event, "story")} aria-label={`${name}, back to the start`}>
+          <a href="#story" className="world-logo" onClick={(event) => travel(event, "story")} aria-label={`${profile.displayName}, back to the start`}>
             <BrandLogo label="" />
           </a>
           <nav aria-label="Main">
-            {navItems.map(({ id, label }) => (
+            {NAV_ITEMS.map(({ id, label }) => (
               <a key={id} href={`#${id}`} className="button nav-link" onClick={(event) => travel(event, id)}>
                 {label}
               </a>
             ))}
-            <a href={resumeUrl} className="button button-yellow" target="_blank" rel="noopener">
+            <a href={RESUME_URL} className="button button-yellow" target="_blank" rel="noopener">
               Résumé
             </a>
           </nav>
@@ -207,6 +225,7 @@ export function World({ story, projects, navItems, resumeUrl, name, signature, c
               ref={keep(tags, project.id)}
               type="button"
               className="world-tag"
+              data-tag={project.id}
               tabIndex={-1}
               onClick={() => show(project.id)}
               onFocus={(event) => reveal(event.currentTarget, project)}
