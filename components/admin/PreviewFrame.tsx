@@ -4,7 +4,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Portfolio } from "@/components/Portfolio";
 import { listenForContent, type PreviewFocus } from "@/lib/admin/preview-channel";
 import type { Content } from "@/lib/content";
-import { PROJECTS_AT, STORY_SCENE_IDS, STORY_SCENES, storyScreen } from "@/lib/world/timeline";
+import { topOfMoment } from "@/lib/world/scrolling";
+import { PROJECTS_AT, STORY_SCENE_IDS, STORY_SCENES } from "@/lib/world/timeline";
 
 const CHECK_INTERVAL = 100;
 
@@ -30,7 +31,7 @@ function momentOf(sceneId: string): number {
 async function show({ kind, id }: PreviewFocus, signal: AbortSignal): Promise<void> {
   const world = document.querySelector<HTMLElement>(".world");
   if (!world || !(await until(() => world.dataset.status !== "loading", signal))) return;
-  const scrollToMoment = (moment: number) => window.scrollTo({ top: world.offsetTop + moment * storyScreen(world), behavior: "instant" });
+  const scrollToMoment = (moment: number) => window.scrollTo({ top: topOfMoment(world, moment), behavior: "instant" });
   const tag = kind === "project" ? document.querySelector<HTMLButtonElement>(`[data-tag="${id}"]`) : null;
 
   if (tag) {

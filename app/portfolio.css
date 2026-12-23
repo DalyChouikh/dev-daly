@@ -128,19 +128,32 @@ html:has(.site) {
 /* ---------------------------------------------------------------- the story */
 
 .world {
-  --screens: 13.6;
+  /* How much of a screen one step of the story is, and how many steps it has. */
+  --step: 1;
+  --steps: 12.6;
+
   position: relative;
-  height: calc(var(--screens) * 100vh);
+  height: calc((var(--steps) * var(--step) + 1) * 100vh);
 }
 
 .world-stage {
+  /* Phones hide their address bar while scrolling. The picture is tall enough for both, and the words stay above the bar. */
+  --under-bar: 0px;
+
   position: sticky;
   top: 0;
   height: 100vh;
-  height: 100svh;
+  /* Sideways is ours: fingers can pull the desk. */
+  touch-action: pan-y pinch-zoom;
   /* Hidden would still let the browser scroll the stage sideways to a focused name tag. */
   overflow: clip;
   background: var(--yellow);
+}
+
+@supports (height: 1dvh) {
+  .world-stage {
+    --under-bar: calc(100vh - 100dvh);
+  }
 }
 
 .world-canvas {
@@ -151,7 +164,6 @@ html:has(.site) {
   height: 100%;
   opacity: 0;
   transition: opacity 0.3s;
-  touch-action: pan-y;
 }
 
 .world[data-status="ready"] .world-canvas {
@@ -199,8 +211,10 @@ html:has(.site) {
 }
 
 .caption {
+  --above: 12vh;
+
   position: absolute;
-  bottom: 12vh;
+  bottom: calc(var(--above) + var(--under-bar));
   z-index: 3;
   max-width: min(560px, 40vw);
   visibility: hidden;
@@ -209,7 +223,9 @@ html:has(.site) {
 }
 
 .caption[data-scene="intro"] {
-  bottom: 8vh;
+  --above: 8vh;
+
+
   left: 5vw;
   width: min(740px, 58vw);
   max-width: none;
@@ -256,7 +272,8 @@ html:has(.site) {
 
 /* Inside the monitor and in the room the words sit in a box, like a comic. */
 .caption:is([data-scene="games"], [data-scene="meeting"], [data-scene="question"], [data-scene="lesson"], [data-scene="decision"]) {
-  bottom: 5vh;
+  --above: 5vh;
+
   left: 50%;
   width: min(760px, calc(100vw - 40px));
   max-width: none;
@@ -278,8 +295,9 @@ html:has(.site) {
 }
 
 .caption[data-scene="room"] {
+  --above: 4vh;
+
   right: 0;
-  bottom: 4vh;
   left: 0;
   width: fit-content;
   max-width: calc(100vw - 32px);
@@ -302,9 +320,35 @@ html:has(.site) {
   }
 }
 
-/* Only portrait screens need to scroll along the desk. */
+/* Only portrait screens see one half of the desk at a time. */
 .site .caption .caption-hint {
   display: none;
+}
+
+.world[data-desk="left"] [data-half="right"],
+.world[data-desk="right"] [data-half="left"] {
+  display: none;
+}
+
+.desk-halves {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  margin: 5px 0 2px;
+
+  &::before,
+  &::after {
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    content: "";
+  }
+
+  .world[data-desk="left"] &::before,
+  .world[data-desk="right"] &::after {
+    background: var(--ink);
+  }
 }
 
 /* ---------------------------------------------------------------- the room */
@@ -404,7 +448,7 @@ html:has(.site) {
   flex-direction: column;
   gap: 18px;
   width: 41.5vw;
-  padding: 88px clamp(20px, 2.6vw, 44px) 28px;
+  padding: 88px clamp(20px, 2.6vw, 44px) calc(28px + var(--under-bar));
   overflow: auto;
   overscroll-behavior: contain;
   border-left: var(--edge);
@@ -516,6 +560,54 @@ html:has(.site) {
   font-size: 16px;
 }
 
+/* ---------------------------------------------------------------- stops: where a swipe ends on phones and tablets */
+
+.world-stop {
+  position: absolute;
+  top: calc(var(--before) * var(--step) * 100vh);
+  display: none;
+  width: 1px;
+  height: 100vh;
+  pointer-events: none;
+}
+
+/*
+ * The same query as TOUCH in lib/world/scrolling.ts. A step leads from one stop in lib/world/timeline.ts to the next.
+ * It is shorter than the screen, so a slow finger does not have to go far before the next scene comes by itself.
+ */
+@media (pointer: coarse) {
+  .site .world {
+    --step: 0.65;
+    --steps: 9;
+  }
+
+  html:has(.world[data-status="ready"]) {
+    scroll-snap-type: y mandatory;
+  }
+
+  /* One swipe is one scene, however strong it is. */
+  .world-stop {
+    display: block;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  /* Without portrait, the whole desk is one stop. */
+  .world-stop:nth-last-child(2) {
+    display: none;
+  }
+
+  /* Taller than the screen, so everything below the story scrolls freely. */
+  .after-story {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  .site .room-list {
+    top: calc(9 * var(--step) * 100vh);
+  }
+}
+
 /* The plain list waits behind the room. The navigation still finds it at the right scroll position. */
 .room-list {
   position: absolute;
@@ -533,7 +625,7 @@ html:has(.site) {
     position: relative;
   }
 
-  & :is(.world-canvas, .world-tags, .panel, .caption:not([data-scene="intro"])) {
+  & :is(.world-canvas, .world-tags, .world-stop, .panel, .caption:not([data-scene="intro"])) {
     display: none;
   }
 
@@ -785,7 +877,16 @@ html:has(.site) {
 /* The same query as PORTRAIT in lib/world/labels.ts. */
 @media (max-aspect-ratio: 85/100), (max-width: 639px) and (max-aspect-ratio: 125/100) {
   .site .world {
-    --screens: 14.6;
+    --step: 0.65;
+    --steps: 10;
+
+    & .world-stop {
+      display: block;
+    }
+
+    & .room-list {
+      top: calc(9 * var(--step) * 100vh);
+    }
 
     & .world-word {
       top: 0;
@@ -796,15 +897,16 @@ html:has(.site) {
     }
 
     & .caption:is([data-scene="intro"], [data-scene="remotes"], [data-scene="phones"], [data-scene="desktops"]) {
+      --above: 7vh;
+
       right: 20px;
-      bottom: 7vh;
       left: 20px;
       width: auto;
       max-width: none;
     }
 
     & .caption[data-scene="intro"] {
-      bottom: 5vh;
+      --above: 5vh;
     }
 
     & .caption .caption-hint {
@@ -815,7 +917,7 @@ html:has(.site) {
       top: 47%;
       left: 0;
       width: auto;
-      padding: 22px clamp(18px, 5vw, 40px) 18px;
+      padding: 22px clamp(18px, 5vw, 40px) calc(18px + var(--under-bar));
       border-top: var(--edge);
       border-left: 0;
       translate: 0 104%;
@@ -949,7 +1051,7 @@ html:has(.site) {
   }
 
   .caption[data-scene="intro"] {
-    bottom: 6vh;
+    --above: 6vh;
 
     & .caption-text {
       font-size: 17px;
@@ -957,7 +1059,8 @@ html:has(.site) {
   }
 
   .caption:is([data-scene="games"], [data-scene="meeting"], [data-scene="question"], [data-scene="lesson"], [data-scene="decision"]) {
-    bottom: 3vh;
+    --above: 3vh;
+
     width: min(620px, calc(100vw - 40px));
     margin-left: max(-310px, calc(-50vw + 20px));
     padding: 11px 18px;
@@ -973,7 +1076,8 @@ html:has(.site) {
   }
 
   .caption[data-scene="room"] {
-    bottom: 6px;
+    --above: 6px;
+
     padding: 7px 18px 5px;
     border-width: 3px;
     border-radius: 14px;
@@ -1005,7 +1109,7 @@ html:has(.site) {
 
   .panel {
     gap: 12px;
-    padding: 58px 20px 18px;
+    padding: 58px 20px calc(18px + var(--under-bar));
 
     & h2 {
       font-size: 32px;

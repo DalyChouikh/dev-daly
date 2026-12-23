@@ -1,5 +1,5 @@
 /**
- * The story as a timeline. One unit is one screen height of scrolling.
+ * The story as a timeline. With a mouse, one unit is one screen height of scrolling.
  * Everything that moves asks this file "when", so scenes can be retimed in one place.
  */
 
@@ -26,8 +26,19 @@ export const PROJECTS_AT = 11.6;
 /** From here on the objects in the room can be opened. */
 export const ROOM_OPENS_AT = 11.2;
 
-/** Portrait screens only show part of the desk, so scrolling walks this far to each side of its middle. */
+/** Portrait screens only show half of the desk, so scrolling walks this far to each side of its middle. */
 export const DESK_WALK = 4.3;
+/** Portrait screens start at the left half, once everything has landed there, and end at the right half. */
+export const DESK_LEFT_AT = 11.65;
+
+/** Moments when a scene is finished: everything has arrived and the words can be read. */
+const STORY_STOPS = [0, 2, 3.6, 5.2, 6.4, 7.75, 8.5, 10, 10.8] as const;
+
+/**
+ * Where a swipe can end on phones and tablets. Every stop is equally far from the last one,
+ * however much happens in between, so all swipes feel the same.
+ */
+export const stopsFor = (portrait: boolean): readonly number[] => [...STORY_STOPS, ...(portrait ? [DESK_LEFT_AT, TIMELINE_END] : [12])];
 
 /** Background colours of the page at given moments, blended in between. */
 export const BACKDROPS: readonly { at: number; colour: string }[] = [
@@ -47,13 +58,21 @@ export const mix = (from: number, to: number, amount: number): number => from + 
 export const between = (now: number, from: number, to: number): number => clamp((now - from) / (to - from));
 
 /** The moment a portrait screen shows this place on the desk, given from left (-) to right (+). */
-export const momentAtDesk = (x: number): number => mix(ROOM_OPENS_AT, TIMELINE_END, between(x, -DESK_WALK, DESK_WALK));
+export const momentAtDesk = (x: number): number => (x < 0 ? DESK_LEFT_AT : TIMELINE_END);
 
-/**
- * Height of one screen of the story, in pixels. It is read from the section itself, because the
- * window's own height changes while phones show and hide their address bar.
- */
-export const storyScreen = (track: HTMLElement): number => track.offsetHeight / Number(getComputedStyle(track).getPropertyValue("--screens"));
+/** The moment after this many steps of scrolling. Without stops, a step is one unit of the timeline. */
+export function momentAfter(steps: number, stops: readonly number[] | null): number {
+  if (!stops) return clamp(steps, 0, TIMELINE_END);
+  const last = clamp(Math.floor(steps), 0, stops.length - 2);
+  return mix(stops[last], stops[last + 1], clamp(steps - last));
+}
+
+/** How many steps of scrolling lie before a moment. The opposite of `momentAfter`. */
+export function stepsBefore(moment: number, stops: readonly number[] | null): number {
+  if (!stops) return moment;
+  const last = clamp(stops.findLastIndex((stop) => stop <= moment), 0, stops.length - 2);
+  return last + between(moment, stops[last], stops[last + 1]);
+}
 
 /** Starts and stops gently. */
 export const easeInOut = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);

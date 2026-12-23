@@ -137,7 +137,8 @@ export function createShowcase(projects: readonly ShowcaseProject[]): Showcase {
   let focus = 0;
   let lastOpened: string | null = null;
 
-  const arrivalOf = (now: number, index: number) => between(now, 10.65 + index * 0.06, 11 + index * 0.06);
+  /** They start to fall after the last stop of the story, so no swipe ends with one in the air. */
+  const arrivalOf = (now: number, index: number) => between(now, 10.85 + index * 0.04, 11.2 + index * 0.04);
   const find = (id: string | null) => exhibits.find(({ project }) => project.id === id);
 
   const updateExhibit = (exhibit: Exhibit, index: number, frame: ShowcaseFrame) => {
@@ -145,7 +146,8 @@ export function createShowcase(projects: readonly ShowcaseProject[]): Showcase {
     const { holder, home, turn, openCentre, openSize, openReach } = exhibit;
     const isOpen = exhibit.project.id === showcase.openId;
     const arrival = arrivalOf(now, index);
-    holder.visible = arrival > 0;
+    // "Open the next one" can reach an object before it has landed.
+    holder.visible = arrival > 0 || isOpen;
     exhibit.openness += ((isOpen ? 1 : 0) - exhibit.openness) * (reducedMotion ? 1 : follow(isOpen ? 3.4 : 6, delta));
     if (!isOpen && exhibit.openness < 0.002) exhibit.openness = 0;
     exhibit.hover += ((showcase.hoverId === exhibit.project.id ? 1 : 0) - exhibit.hover) * follow(11, delta);

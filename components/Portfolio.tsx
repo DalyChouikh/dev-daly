@@ -21,25 +21,27 @@ export function Portfolio({ content }: { content: Content }) {
         Skip to experience
       </a>
       <noscript>
-        <style>{".world-canvas,.world-tags,.panel,.caption:not([data-scene=intro]){display:none!important}.world{height:auto!important}.room-list{position:static!important;clip-path:none!important;width:auto!important;height:auto!important}"}</style>
+        <style>{".world-canvas,.world-tags,.world-stop,.panel,.caption:not([data-scene=intro]){display:none!important}.world{height:auto!important}.room-list{position:static!important;clip-path:none!important;width:auto!important;height:auto!important}"}</style>
       </noscript>
       <World story={story} projects={roomProjects} profile={profile}>
         <RoomList projects={roomProjects} />
       </World>
-      <main>
-        <Experience heading={headings.experience} entries={content.experience} />
-        <OtherProjects heading={headings.projects} projects={getListedProjects(projects)} githubUrl={profile.github} />
-        <Skills heading={headings.skills} groups={content.skills} />
-        <Background
-          heading={headings.background}
-          education={content.education}
-          community={content.community}
-          certifications={content.certifications}
-          languages={content.languages}
-        />
-        <Contact heading={headings.contact} profile={profile} />
-      </main>
-      <Footer profile={profile} />
+      <div className="after-story">
+        <main>
+          <Experience heading={headings.experience} entries={content.experience} />
+          <OtherProjects heading={headings.projects} projects={getListedProjects(projects)} githubUrl={profile.github} />
+          <Skills heading={headings.skills} groups={content.skills} />
+          <Background
+            heading={headings.background}
+            education={content.education}
+            community={content.community}
+            certifications={content.certifications}
+            languages={content.languages}
+          />
+          <Contact heading={headings.contact} profile={profile} />
+        </main>
+        <Footer profile={profile} />
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ProjectPanel } from "@/components/world/ProjectPanel";
 import { type Profile, RESUME_URL, type RoomProject, type Story } from "@/lib/content";
@@ -8,7 +8,8 @@ import { wantsLessMotion } from "@/lib/motion";
 import { signatureOf } from "@/lib/portfolio";
 import type { World as WorldEngine } from "@/lib/world";
 import { ROOM_SPOTS } from "@/lib/world/catalogue";
-import { momentAtDesk, PROJECTS_AT, STORY_SCENE_IDS, storyScreen, type StorySceneId } from "@/lib/world/timeline";
+import { topOfMoment } from "@/lib/world/scrolling";
+import { momentAtDesk, PROJECTS_AT, STORY_SCENE_IDS, type StorySceneId, stopsFor } from "@/lib/world/timeline";
 
 const NAV_ITEMS = [
   { id: "story", label: "My story" },
@@ -24,6 +25,8 @@ const STORY_STOPS = new Map([
 /** Longer jumps fade out and in instead of racing through every scene. */
 const LONGEST_SCROLL = 3;
 const CURTAIN_MS = 260;
+/** Phones have the most stops. Where fewer are needed, the styles leave the last one out. */
+const STOPS = stopsFor(true);
 
 type Status = "loading" | "ready" | "unavailable";
 
@@ -46,6 +49,17 @@ const sceneryOf = (story: Story, projects: readonly RoomProject[]) => ({
   projects: projects.map(({ id, room: { object, spot, colour } }) => ({ id, object, spot, colour })),
 });
 
+/** Phones see one half of the desk at a time. This says that there is another one. */
+function DeskHint({ more }: { more: number }) {
+  return (
+    <div className="caption-hint">
+      <p data-half="left">{more > 0 ? `Swipe for ${more} more.` : "Scroll for more."}</p>
+      <p data-half="right">Scroll for more.</p>
+      <span className="desk-halves" aria-hidden="true" />
+    </div>
+  );
+}
+
 /** The scrolling story and the 3D room. The words are plain HTML, the picture loads on top of them. */
 export function World({ story, projects, profile, children }: WorldProps) {
   const track = useRef<HTMLElement>(null);
@@ -66,6 +80,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
   const [travelling, setTravelling] = useState(false);
   const openProject = projects.find(({ id }) => id === openId) ?? null;
   const signature = signatureOf(profile);
+  const onTheRight = projects.filter(({ room }) => ROOM_SPOTS[room.spot].position[0] > 0).length;
 
   // Only the admin's preview ever changes the scenery.
   const nextScenery = sceneryOf(story, projects);
@@ -107,6 +122,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
         displayFont,
         reducedMotion: wantsLessMotion(),
         onPick: show,
+        onWalk: (moment) => window.scrollTo({ top: topOfMoment(root, moment), behavior: "instant" }),
       });
       if (abandoned) {
         world.dispose();
@@ -140,10 +156,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
 
   useEffect(() => () => clearTimeout(curtain.current), []);
 
-  const pageTopOf = (moment: number) => {
-    const section = need(track.current);
-    return section.offsetTop + moment * storyScreen(section);
-  };
+  const pageTopOf = (moment: number) => topOfMoment(need(track.current), moment);
 
   /** Phones only show part of the desk, so focusing a name tag that is out of sight scrolls to it. */
   function reveal(tag: HTMLElement, { room }: RoomProject) {
@@ -213,7 +226,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
               {title ? <p className="caption-title">{title}</p> : null}
               {text ? <p className="caption-text">{text}</p> : null}
               {id === "intro" ? <p className="caption-signature">{signature}</p> : null}
-              {id === "room" ? <p className="caption-hint">Scroll for more.</p> : null}
+              {id === "room" ? <DeskHint more={onTheRight} /> : null}
             </div>
           );
         })}
@@ -251,6 +264,9 @@ export function World({ story, projects, profile, children }: WorldProps) {
         <ProjectPanel project={openProject} onClose={close} onNext={showNext} />
         <div className="world-curtain" aria-hidden="true" />
       </div>
+      {STOPS.map((moment, index) => (
+        <div key={moment} className="world-stop" style={{ "--before": index } as CSSProperties} aria-hidden="true" />
+      ))}
       {children}
     </section>
   );

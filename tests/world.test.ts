@@ -6,7 +6,7 @@ import { getRoomProjects } from "@/lib/portfolio";
 import { ROOM_OBJECT_IDS } from "@/lib/world/catalogue";
 import { layoutLabels, OBJECT_SHARE, type View } from "@/lib/world/labels";
 import { createQualityGovernor } from "@/lib/world/quality";
-import { between, captionState, DESK_WALK, easeOutBack, momentAtDesk, ROOM_OPENS_AT, STORY_SCENE_IDS, STORY_SCENES, TIMELINE_END } from "@/lib/world/timeline";
+import { between, captionState, DESK_LEFT_AT, easeOutBack, momentAfter, momentAtDesk, STORY_SCENE_IDS, STORY_SCENES, stepsBefore, stopsFor, TIMELINE_END } from "@/lib/world/timeline";
 
 const PUBLIC = join(import.meta.dir, "../public");
 
@@ -45,15 +45,45 @@ describe("timeline", () => {
     expect(captionState("games", STORY_SCENES.games.from).opacity).toBe(0);
   });
 
-  test("finds the moment a phone shows each end of the desk", () => {
-    expect(momentAtDesk(-DESK_WALK * 2)).toBe(ROOM_OPENS_AT);
-    expect(momentAtDesk(0)).toBeCloseTo((ROOM_OPENS_AT + TIMELINE_END) / 2);
-    expect(momentAtDesk(DESK_WALK * 2)).toBe(TIMELINE_END);
+  test("finds the moment a phone shows each half of the desk", () => {
+    expect([momentAtDesk(-5.8), momentAtDesk(-2.7)]).toEqual([DESK_LEFT_AT, DESK_LEFT_AT]);
+    expect([momentAtDesk(2.6), momentAtDesk(5.9)]).toEqual([TIMELINE_END, TIMELINE_END]);
   });
 
   test("clamps progress and lands exactly on target", () => {
     expect([between(0, 1, 2), between(1.5, 1, 2), between(9, 1, 2)]).toEqual([0, 0.5, 1]);
     expect(easeOutBack(1)).toBe(1);
+  });
+});
+
+describe("stops for fingers", () => {
+  const layouts = [
+    ["portrait", stopsFor(true)],
+    ["landscape", stopsFor(false)],
+  ] as const;
+
+  test.each(layouts)("%s: every scene has a stop where its words can be read", (_, stops) => {
+    const read = stops.map((moment) => STORY_SCENE_IDS.filter((id) => captionState(id, moment).opacity === 1));
+    expect(read.every((scenes) => scenes.length === 1)).toBe(true);
+    expect([...new Set(read.flat())]).toEqual(STORY_SCENE_IDS);
+  });
+
+  test.each(layouts)("%s: scrolling and moments translate into each other", (_, stops) => {
+    stops.forEach((moment, index) => {
+      expect(momentAfter(index, stops)).toBeCloseTo(moment);
+      expect(stepsBefore(moment, stops)).toBeCloseTo(index);
+    });
+    for (let steps = 0; steps < stops.length - 1; steps += 0.17) expect(stepsBefore(momentAfter(steps, stops), stops)).toBeCloseTo(steps);
+    expect([momentAfter(-3, stops), momentAfter(99, stops)]).toEqual([0, stops[stops.length - 1]]);
+  });
+
+  test("a mouse moves through the timeline freely", () => {
+    expect([momentAfter(4.2, null), momentAfter(99, null), stepsBefore(4.2, null)]).toEqual([4.2, TIMELINE_END, 4.2]);
+  });
+
+  test("the styles have as many steps as the timeline", () => {
+    const steps = [...readFileSync(join(import.meta.dir, "../app/portfolio.css"), "utf-8").matchAll(/--steps: ([\d.]+);/g)].map(([, count]) => Number(count));
+    expect(steps).toEqual([TIMELINE_END, stopsFor(false).length - 1, stopsFor(true).length - 1]);
   });
 });
 

@@ -3,7 +3,7 @@ import projectData from "../data/projects.json";
 import story from "../data/story.json";
 import { ProjectsSchema } from "../lib/content";
 import { getListedProjects, getRoomProjects } from "../lib/portfolio";
-import { PROJECTS_AT } from "../lib/world/timeline";
+import { PROJECTS_AT, ROOM_OPENS_AT } from "../lib/world/timeline";
 
 const projects = ProjectsSchema.parse(projectData);
 const roomProjects = getRoomProjects(projects);
@@ -17,7 +17,11 @@ async function openWorld(page: Page): Promise<void> {
 }
 
 async function goToRoom(page: Page): Promise<void> {
-  await page.evaluate((moment) => window.scrollTo({ top: moment * window.innerHeight, behavior: "instant" }), PROJECTS_AT);
+  await page.evaluate((moment) => {
+    // Narrow screens move from stop to stop, and the tenth shows the first half of the desk.
+    const stop = document.querySelectorAll<HTMLElement>(".world-stop")[9];
+    window.scrollTo({ top: stop.offsetParent ? stop.offsetTop : moment * window.innerHeight, behavior: "instant" });
+  }, PROJECTS_AT);
   await expect(page.locator('.caption[data-scene="room"]')).toBeVisible();
 }
 
@@ -83,6 +87,19 @@ test("a project opens, leads to the next one, and gives the focus back", async (
   await page.keyboard.press("Escape");
   await expect(page.locator(".world")).toHaveAttribute("data-open", "false");
   await expect(nameTag(page, next.name)).toBeFocused();
+});
+
+test("the last project shows its object, even from the first moment of the room", async ({ page }) => {
+  await openWorld(page);
+  await page.evaluate((moment) => window.scrollTo({ top: moment * window.innerHeight, behavior: "instant" }), ROOM_OPENS_AT + 0.01);
+  await nameTag(page, roomProjects[0].name).click();
+  for (let i = 1; i < roomProjects.length; i++) await panel(page).getByRole("button", { name: "Open the next one" }).click();
+  const last = roomProjects[roomProjects.length - 1];
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(last.name);
+  await page.waitForTimeout(800);
+  const picture = await page.screenshot({ clip: { x: 60, y: 260, width: 560, height: 380 } });
+  // An empty backdrop is one flat colour and compresses to almost nothing.
+  expect(picture.length).toBeGreaterThan(6_000);
 });
 
 test("scrolling back to the story closes the open project", async ({ page }) => {

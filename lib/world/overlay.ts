@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { labelLine, layoutLabels, type View } from "./labels";
 import type { LabelAnchor } from "./objects";
 import type { TagPosition } from "./showcase";
-import { BACKDROPS, between, captionState, STORY_SCENE_IDS, type StorySceneId } from "./timeline";
+import { BACKDROPS, between, captionState, DESK_LEFT_AT, STORY_SCENE_IDS, type StorySceneId, TIMELINE_END } from "./timeline";
 
 /** The elements the page hands over. React renders them, the overlay only moves them. */
 export interface OverlayElements {
@@ -24,8 +24,8 @@ export interface OpenLabels {
 }
 
 export interface Overlay {
-  /** Height of the text under the big word, needed to place the remote on phones. */
-  introHeight: () => number;
+  /** Where the text under the big word begins, needed to place the remote on phones. */
+  introTop: () => number;
   updateStory: (now: number) => void;
   updateTags: (tags: readonly TagPosition[]) => void;
   updateLabels: (view: View, open: OpenLabels | null) => void;
@@ -45,11 +45,12 @@ function backdropAt(now: number, into: THREE.Color): THREE.Color {
 export function createOverlay({ root, stage, word, captions, tags, labels, lines }: OverlayElements): Overlay {
   const colour = new THREE.Color();
   return {
-    introHeight: () => captions.get("intro")?.offsetHeight ?? 0,
+    introTop: () => captions.get("intro")?.offsetTop ?? 0,
 
     updateStory(now) {
       stage.style.backgroundColor = `#${backdropAt(now, colour).getHexString()}`;
       root.dataset.night = String(now > 5.65 && now < 10.55);
+      root.dataset.desk = now > (DESK_LEFT_AT + TIMELINE_END) / 2 ? "right" : "left";
       word.style.transform = `translateY(${-between(now, 0.5, 1.5) * 110}%)`;
       word.style.visibility = now > 1.5 ? "hidden" : "visible";
       STORY_SCENE_IDS.forEach((id) => {

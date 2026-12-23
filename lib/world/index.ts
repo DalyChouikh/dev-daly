@@ -8,10 +8,11 @@ import { PORTRAIT, type View } from "./labels";
 import { createOverlay, type OverlayElements } from "./overlay";
 import { createQualityGovernor } from "./quality";
 import { createRoom, daylight } from "./room";
+import { createMomentReader, hasStops } from "./scrolling";
 import { createShowcase, type ShowcaseProject } from "./showcase";
 import { createMonitor, SCREEN } from "./story/monitor";
 import { createStoryProps, fitHero, type HeroFit } from "./story/props";
-import { between, clamp, DESK_WALK, easeInOut, easeOutBack, follow, mix, ROOM_OPENS_AT, storyScreen, TIMELINE_END } from "./timeline";
+import { between, clamp, DESK_LEFT_AT, DESK_WALK, easeInOut, easeOutBack, follow, mix, momentAtDesk, ROOM_OPENS_AT, STORY_SCENES, TIMELINE_END } from "./timeline";
 
 export interface WorldOptions extends OverlayElements {
   canvas: HTMLCanvasElement;
@@ -22,6 +23,8 @@ export interface WorldOptions extends OverlayElements {
   reducedMotion: boolean;
   /** Called when a visitor clicks an object, or the empty room next to an open one. */
   onPick: (id: string | null) => void;
+  /** Called when a finger has pulled the desk sideways, with the moment that shows the other half. */
+  onWalk: (moment: number) => void;
 }
 
 export interface World {
@@ -35,9 +38,17 @@ export interface World {
 const LONGEST_FRAME = 0.05;
 /** Milliseconds between frames while nothing happens in the room. */
 const RESTING_INTERVAL = 95;
-/** Scrolling back this far closes an open project. */
+/** Scrolling this far away closes an open project. */
 const WALK_AWAY = 0.35;
+/** A scene that a swipe asks for plays at least this fast, in moments per second. */
+const PACE = 1.25;
+/** Share of the way that is covered per second when a swipe passes several scenes. */
+const CATCH_UP = 1.7;
+/** Pixels a finger has to pull the desk before it goes to the other half. */
+const PULL = 40;
 const FIELD_OF_VIEW = 30;
+/** Width of the objects on one half of the desk. The camera steps back until they fit on a narrow screen. */
+const HALF_DESK = 5.7;
 const SUN = { night: "#a9b8ff", day: "#fff4de" };
 
 function createLights() {
@@ -72,11 +83,15 @@ function createCameraRig() {
     /** Shows the whole room, walks along the desk on portrait screens, or flies into the monitor. */
     update(now: number, zoom: number, view: View, tilt: { x: number; y: number }) {
       const halfAngle = Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
-      const wholeDesk = view.portrait ? 17.5 : Math.max(14.6, 8.1 / (halfAngle * camera.aspect));
+      const wholeDesk = view.portrait ? clamp(HALF_DESK / (2 * halfAngle * camera.aspect), 17.5, 21) : Math.max(14.6, 8.1 / (halfAngle * camera.aspect));
       const roomBuilt = easeInOut(between(now, 5.35, 6));
-      const walk = view.portrait ? (between(now, ROOM_OPENS_AT, TIMELINE_END) * 2 - 1) * DESK_WALK * between(now, 10.2, 11) : 0;
+      // First the monitor alone, then the left half of the desk, then the right half.
+      const atDesk = view.portrait ? easeInOut(between(now, 10.8, 11.5)) : 0;
+      const walk = (between(now, DESK_LEFT_AT, TIMELINE_END) * 2 - 1) * DESK_WALK * atDesk;
+      // Tall phones have room above the desk. Looking lower lifts the name tags away from the words.
+      const lower = clamp((0.6 - camera.aspect) * 4, 0, 0.4) * atDesk;
       position.set(tilt.x * 0.35 + walk, 1.75 - tilt.y * 0.18 + (view.portrait ? 0.1 : 0), mix(14.6, wholeDesk, roomBuilt));
-      lookAt.set(walk, view.portrait ? 1 : 1.45, 0);
+      lookAt.set(walk, (view.portrait ? 1 : 1.45) - lower, 0);
       const fillsView = Math.min(SCREEN.halfHeight / halfAngle, SCREEN.halfWidth / (halfAngle * camera.aspect));
       insideScreen.set(0, SCREEN.height, SCREEN.depth + fillsView);
       camera.position.copy(position.lerp(insideScreen, zoom));
@@ -133,7 +148,7 @@ async function warmUp(renderer: THREE.WebGLRenderer, scenes: { scene: THREE.Scen
 
 /** Builds the world and starts drawing it. Rejects when the browser has no WebGL. */
 export async function createWorld(options: WorldOptions): Promise<World> {
-  const { canvas, track, stage, reducedMotion, onPick } = options;
+  const { canvas, track, stage, reducedMotion, onPick, onWalk } = options;
   setDisplayFont(options.displayFont);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -157,9 +172,15 @@ export async function createWorld(options: WorldOptions): Promise<World> {
   const portraitScreen = window.matchMedia(PORTRAIT);
   let view: View = { width: 0, height: 0, portrait: false };
   let hero: HeroFit = { height: 0.75, scale: 1 };
-  /** Pixels of scrolling per unit of the timeline. */
-  let screen = window.innerHeight;
+  /** The highest place where the first words have started so far. */
+  let introTop = Number.POSITIVE_INFINITY;
+  let momentOfPage = createMomentReader(track);
+  let stops = hasStops();
   let now = 0;
+  /** A finger that pulls the desk sideways, and how many moments it has pulled so far. */
+  let pull: { pointer: number; from: number; moments: number } | null = null;
+  /** The moment the open project was opened at, once the page stood still. */
+  let openedAt: number | null = null;
   const pointer = { x: 0, y: 0 };
   const tilt = { x: 0, y: 0 };
   /** Frames that must redraw their shadows, after a change of size or a jump. */
@@ -176,8 +197,9 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     sharpnessChanged = false;
     const aspect = width / height;
     view = { width, height, portrait };
-    screen = storyScreen(track);
-    hero = fitHero(view, overlay.introHeight());
+    momentOfPage = createMomentReader(track);
+    stops = hasStops();
+    introTop = Number.POSITIVE_INFINITY;
     const sharpest = width * height > 2.2e6 ? 1.25 : view.portrait ? 2 : 1.75;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, sharpest) * quality.scale;
     renderer.setPixelRatio(pixelRatio);
@@ -188,7 +210,30 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     staleFrames = 2;
   };
 
-  const scrolled = () => clamp(-track.getBoundingClientRect().top / screen, 0, TIMELINE_END);
+  /** The words move up when a phone shows its address bar, and the remote has to fit above them even then. */
+  const makeRoomForIntro = () => {
+    const top = overlay.introTop();
+    if (top >= introTop) return;
+    introTop = top;
+    hero = fitHero(view, top);
+  };
+
+  const goalNow = () => (pull ? clamp(momentOfPage() + pull.moments, DESK_LEFT_AT, TIMELINE_END) : momentOfPage());
+
+  /** Brings the picture closer to where the page is. After a swipe the scene still takes its time. */
+  const approach = (goal: number, delta: number) => {
+    const distance = goal - now;
+    const limit = stops && !pull ? delta * Math.max(PACE, Math.abs(distance) * CATCH_UP) : Number.POSITIVE_INFINITY;
+    now += reducedMotion ? distance : clamp(distance * follow(7, delta), -limit, limit);
+    if (Math.abs(goal - now) < 0.0004) now = goal;
+  };
+
+  const closeWhenLeaving = (goal: number) => {
+    if (!showcase.openId) return;
+    if (openedAt === null && Math.abs(goal - now) < 0.01) openedAt = goal;
+    const walkedAway = stops && openedAt !== null && Math.abs(goal - openedAt) > WALK_AWAY;
+    if (walkedAway || now < ROOM_OPENS_AT - WALK_AWAY) onPick(null);
+  };
 
   const updateMonitor = (time: number, zoom: number) => {
     [monitor.display, monitor.keyboard].forEach((node, i) => {
@@ -212,15 +257,15 @@ export async function createWorld(options: WorldOptions): Promise<World> {
 
   const draw = (seconds: number, delta: number, shadowsChange: boolean) => {
     resize();
-    const goal = scrolled();
-    now += (goal - now) * (reducedMotion ? 1 : follow(7, delta));
-    if (Math.abs(goal - now) < 0.0004) now = goal;
+    if (now < STORY_SCENES.intro.to) makeRoomForIntro();
+    const goal = goalNow();
+    approach(goal, delta);
+    closeWhenLeaving(goal);
     tilt.x += (pointer.x - tilt.x) * follow(4.5, delta);
     tilt.y += (pointer.y - tilt.y) * follow(4.5, delta);
     const time = reducedMotion ? 0 : seconds;
     const zoom = easeInOut(between(now, 6.45, 7.05)) * (1 - easeInOut(between(now, 10.2, 10.95)));
 
-    if (showcase.openId && now < ROOM_OPENS_AT - WALK_AWAY) onPick(null);
     overlay.updateStory(now);
     props.update({ now, time, view, camera, tilt, hero });
     room.update(now);
@@ -258,6 +303,22 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     if (showcase.openId ? id !== showcase.openId : id) onPick(showcase.openId ? null : id);
   };
 
+  /** Up and down belongs to the page. Sideways reaches us, because the stage's touch-action leaves it alone. */
+  const onPullStart = (event: PointerEvent) => {
+    if (event.pointerType !== "touch" || !event.isPrimary || !view.portrait || showcase.openId || now < DESK_LEFT_AT - WALK_AWAY) return;
+    pull = { pointer: event.pointerId, from: event.clientX, moments: 0 };
+  };
+  const onPull = (event: PointerEvent) => {
+    if (pull?.pointer !== event.pointerId) return;
+    pull.moments = ((pull.from - event.clientX) / view.width) * (TIMELINE_END - DESK_LEFT_AT);
+  };
+  const onPullEnd = (event: PointerEvent) => {
+    if (pull?.pointer !== event.pointerId) return;
+    const pulled = pull.from - event.clientX;
+    pull = null;
+    if (event.type === "pointerup" && Math.abs(pulled) > PULL) onWalk(momentAtDesk(pulled));
+  };
+
   let lastDraw = 0;
   let quietFrames = 0;
   const loop = (milliseconds: number) => {
@@ -267,7 +328,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
       lastDraw = milliseconds;
       return;
     }
-    const scrolling = Math.abs(scrolled() - now) > 0.0005;
+    const scrolling = Math.abs(goalNow() - now) > 0.0005;
     const tilting = Math.abs(pointer.x - tilt.x) + Math.abs(pointer.y - tilt.y) > 0.004;
     const resized = canvas.clientWidth !== view.width || canvas.clientHeight !== view.height;
     quietFrames = scrolling || tilting || resized || sharpnessChanged || staleFrames > 0 || showcase.moving ? 0 : quietFrames + 1;
@@ -288,6 +349,10 @@ export async function createWorld(options: WorldOptions): Promise<World> {
   draw(0, LONGEST_FRAME, true);
   window.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("click", onClick);
+  stage.addEventListener("pointerdown", onPullStart);
+  stage.addEventListener("pointermove", onPull);
+  stage.addEventListener("pointerup", onPullEnd);
+  stage.addEventListener("pointercancel", onPullEnd);
   lastDraw = performance.now();
   requestAnimationFrame(loop);
 
@@ -295,6 +360,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     open(id) {
       showcase.openId = id;
       showcase.hoverId = null;
+      openedAt = null;
     },
     jumpTo(moment) {
       now = clamp(moment, 0, TIMELINE_END);
@@ -304,6 +370,10 @@ export async function createWorld(options: WorldOptions): Promise<World> {
       disposed = true;
       window.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("click", onClick);
+      stage.removeEventListener("pointerdown", onPullStart);
+      stage.removeEventListener("pointermove", onPull);
+      stage.removeEventListener("pointerup", onPullEnd);
+      stage.removeEventListener("pointercancel", onPullEnd);
       monitor.target.dispose();
       renderer.dispose();
     },

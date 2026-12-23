@@ -14,9 +14,9 @@ export interface HeroFit {
   scale: number;
 }
 
-export function fitHero({ width, height }: View, textHeight: number): HeroFit {
+export function fitHero({ width, height }: View, textTop: number): HeroFit {
   const top = 0.12 * height + 0.27 * width;
-  const bottom = 0.95 * height - textHeight - 14;
+  const bottom = textTop - 14;
   return { height: 0.75 + (0.592 - (top + bottom) / 2 / height) * 5.144, scale: clamp((bottom - top) / (0.53 * height), 0.5, 1) };
 }
 
