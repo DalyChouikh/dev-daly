@@ -185,7 +185,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
     <section ref={track} className="world" id="story" data-status={status} data-open={openId !== null} data-travelling={travelling} aria-label="My story and projects">
       <div ref={stage} className="world-stage">
         <h1 ref={word} className="world-word">
-          <span className="visually-hidden">{signature}</span>
+          <span className="visually-hidden">{signatureOf({ ...profile, displayName: profile.name })}</span>
           <span aria-hidden="true">{story.word}</span>
         </h1>
         <canvas ref={canvas} className="world-canvas" aria-hidden="true" />

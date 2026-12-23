@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { getContent } from "@/lib/data";
+import { signatureOf } from "@/lib/portfolio";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const hankenGrotesk = localFont({
@@ -24,30 +26,15 @@ const description = profile.introduction;
 export const viewport: Viewport = { themeColor: "#ffc83d" };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL ?? "https://www.dev-daly.tn",
-  ),
+  metadataBase: new URL(SITE_URL),
   title,
   description,
-  keywords: [
-    "Mohamed Ali Chouikh",
-    "Software Engineer",
-    "AI Engineer",
-    "Full Stack Developer",
-    "Go",
-    "TypeScript",
-    "React",
-    "NestJS",
-    "Next.js",
-    "Portfolio",
-  ],
-  authors: [{ name: "Mohamed Ali Chouikh" }],
-  creator: "Mohamed Ali Chouikh",
+  authors: [{ name: profile.name, url: SITE_URL }],
   openGraph: {
     type: "website",
     locale: "en_US",
     url: "/",
-    siteName: `${profile.displayName}’s portfolio`,
+    siteName: profile.displayName,
     title,
     description,
     images: [
@@ -55,7 +42,7 @@ export const metadata: Metadata = {
         url: "/brand/social-card.png",
         width: 1200,
         height: 630,
-        alt: "Daly Chouikh, software and AI engineer",
+        alt: signatureOf(profile),
       },
     ],
   },
@@ -64,10 +51,6 @@ export const metadata: Metadata = {
     title,
     description,
     images: ["/brand/social-card.png"],
-  },
-  robots: {
-    index: true,
-    follow: true,
   },
 };
 

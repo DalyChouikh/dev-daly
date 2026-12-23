@@ -38,8 +38,8 @@ export function formatPeriod({ start, end }: Period): string {
   return `${from} to ${inWords(end)}${isFuture(toDate(end)) ? " (expected)" : ""}`;
 }
 
-/** One line about who this is: "Daly Chouikh, software and AI engineer in Monastir, Tunisia". */
+/** One line about who this is: "Daly Chouikh, Software and AI engineer in Monastir, Tunisia". */
 export function signatureOf({ displayName, title, location }: Pick<Profile, "displayName" | "title" | "location">): string {
-  const job = title.replace("&", "and").replace(/\b[A-Z][a-z]+/gu, (word) => word.toLowerCase());
+  const job = title.replace("&", "and").replace(/ [A-Z][a-z]+/gu, (word) => word.toLowerCase());
   return `${displayName}, ${job} in ${location}`;
 }

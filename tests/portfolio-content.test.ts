@@ -92,7 +92,7 @@ describe("plain wording", () => {
   test("writes lists and the signature as sentences", () => {
     expect(listInWords(["Go", "React", "PostgreSQL"])).toBe("Go, React and PostgreSQL");
     expect(signatureOf({ displayName: "Daly Chouikh", title: "Software & AI Engineer", location: "Monastir, Tunisia" })).toBe(
-      "Daly Chouikh, software and AI engineer in Monastir, Tunisia",
+      "Daly Chouikh, Software and AI engineer in Monastir, Tunisia",
     );
   });
 

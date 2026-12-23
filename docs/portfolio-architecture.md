@@ -81,6 +81,14 @@ With `OPENROUTER_API_KEY` set, text fields that have an `improve` purpose offer 
 
 Every API route checks the signed session by itself, and so does the workspace page. Uploads are limited to MP4, JPEG and the résumé PDF, in fixed folders, up to 4 MB, and their first bytes must match their type.
 
+## Search engines and shared links
+
+- `lib/site.ts` holds the main address. `dev-daly.tn` forwards to it, so the canonical link, the sitemap and shared links all name it.
+- The title and description come from the profile. The description is "Text for search engines" in the admin.
+- `lib/structured-data.ts` says who the page is about, in the schema.org vocabulary. It is built from the content, so it changes with every publish.
+- `app/robots.ts` and `app/sitemap.ts` are served as `/robots.txt` and `/sitemap.xml`. The admin's pages carry "noindex".
+- `public/brand/social-card.png` is the picture shown when the link is shared.
+
 ## Email
 
 `/api/contact` sends the contact form with the provider from the environment variables.

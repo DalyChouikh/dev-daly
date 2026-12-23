@@ -103,7 +103,7 @@ Push to `main` branch. Vercel auto-deploys on every push.
 
 ## Post-Deploy Setup
 
-1. **Update site URL**: After first deploy, update `NEXT_PUBLIC_APP_URL` env var with your Vercel domain
+1. **Update site URL**: Put your main domain in `lib/site.ts` (search engines and shared links) and in the `NEXT_PUBLIC_APP_URL` env var (emails)
 2. **Custom domain** (optional): Add custom domain in Vercel project settings
 
 ## Admin
