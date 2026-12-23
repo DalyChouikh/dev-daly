@@ -20,3 +20,13 @@ test("search engines find the sitemap, and keep the admin out of their results",
   await page.goto("/admin/login");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
+
+test("search engines get a sharp icon in a format they all read", async ({ page, request }) => {
+  await page.goto("/");
+  const address = await page.locator('link[rel="icon"][type="image/png"][sizes="192x192"]').getAttribute("href");
+  for (const icon of [address ?? "", "/favicon.ico"]) {
+    const response = await request.get(icon);
+    expect(response.ok()).toBe(true);
+    expect(response.headers()["content-type"]).toMatch(/^image\//);
+  }
+});
