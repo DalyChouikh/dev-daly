@@ -48,7 +48,11 @@ export function flat(colour: string): THREE.MeshToonMaterial {
 /** Same shading as `flat`, coloured per vertex so merged shapes need a single draw. */
 export const paintedMaterial = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: shadeSteps });
 
-/** Draws the back of a shape slightly larger, in ink. The width wobbles like a pen line. */
+/**
+ * Draws the back of a shape slightly larger, in ink. The width wobbles like a pen line.
+ * Growing can turn a very thin triangle around, for example between the key holes of the remote.
+ * It would show as a stray line across the front, so turned triangles are left out.
+ */
 export const outlineMaterial = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   uniforms: {
@@ -60,9 +64,11 @@ export const outlineMaterial = new THREE.ShaderMaterial({
   vertexShader: `
 uniform vec2 resolution;
 uniform float width, time;
+varying vec3 seen;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
 void main() {
   vec4 view = modelViewMatrix * vec4(position, 1.);
+  seen = view.xyz;
   vec4 clip = projectionMatrix * view;
   vec2 away = (projectionMatrix * vec4(normalize(normalMatrix * normal), 0.)).xy;
   float size = length(away);
@@ -74,7 +80,9 @@ void main() {
 }`,
   fragmentShader: `
 uniform vec3 ink;
+varying vec3 seen;
 void main() {
+  if (dot(cross(dFdx(seen), dFdy(seen)), seen) > 0.) discard;
   gl_FragColor = vec4(ink, 1.);
 #include <colorspace_fragment>
 }`,
