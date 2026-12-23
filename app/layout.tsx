@@ -10,11 +10,20 @@ const hankenGrotesk = localFont({
   display: "swap",
 });
 
+const grandstander = localFont({
+  src: "./fonts/grandstander-latin.woff2",
+  variable: "--font-grandstander",
+  weight: "100 900",
+  display: "swap",
+});
+
+// Only the admin uses these two, so visitors do not download them.
 const inter = localFont({
   src: "./fonts/inter-latin.woff2",
   variable: "--font-inter",
   weight: "400 600",
   display: "swap",
+  preload: false,
 });
 
 const jetbrainsMono = localFont({
@@ -22,13 +31,14 @@ const jetbrainsMono = localFont({
   variable: "--font-jetbrains-mono",
   weight: "400 500",
   display: "swap",
+  preload: false,
 });
 
 const profile = getProfile();
 const title = `${profile.name} | ${profile.title}`;
 const description = profile.introduction ?? profile.summary;
 
-export const viewport: Viewport = { themeColor: "#ecebe7" };
+export const viewport: Viewport = { themeColor: "#ffc83d" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -54,7 +64,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: "/",
-    siteName: `${profile.displayName ?? profile.name} — Portfolio`,
+    siteName: `${profile.displayName ?? profile.name}’s portfolio`,
     title,
     description,
     images: [
@@ -62,7 +72,7 @@ export const metadata: Metadata = {
         url: "/brand/social-card.png",
         width: 1200,
         height: 630,
-        alt: "Daly Chouikh — Software & AI Engineer",
+        alt: "Daly Chouikh, software and AI engineer",
       },
     ],
   },
@@ -86,7 +96,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${hankenGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable} scroll-smooth`}
+      className={`${hankenGrotesk.variable} ${grandstander.variable} ${inter.variable} ${jetbrainsMono.variable} scroll-smooth`}
     >
       <body className="min-h-screen bg-background font-body text-on-surface antialiased">
         {children}

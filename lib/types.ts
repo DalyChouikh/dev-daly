@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { ROOM_OBJECT_IDS, ROOM_OBJECTS, ROOM_SPOT_IDS } from "@/lib/world/catalogue";
+import { STORY_SCENE_IDS } from "@/lib/world/timeline";
 
 const HttpUrlSchema = z.url({ protocol: /^https?$/ });
 
@@ -46,6 +48,55 @@ export type ProjectVideo = z.infer<typeof ProjectVideoSchema>;
 export const ProjectMediaSchema = z.discriminatedUnion("type", [ProjectImageSchema, ProjectVideoSchema]);
 export type ProjectMedia = z.infer<typeof ProjectMediaSchema>;
 
+/** Music heard in a clip. Free licences usually require the artist and licence to be shown. */
+export const MusicCreditSchema = z.object({
+  title: z.string().min(1),
+  artist: z.string().min(1),
+  artistUrl: HttpUrlSchema,
+  license: z.string().min(1),
+  licenseUrl: HttpUrlSchema,
+});
+export type MusicCredit = z.infer<typeof MusicCreditSchema>;
+
+/** A short silent loop of the project in use. Clips with music get a sound button. */
+export const RoomClipSchema = z.object({
+  src: PublicAssetPathSchema,
+  poster: PublicAssetPathSchema,
+  alt: z.string().min(1),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  music: MusicCreditSchema.optional(),
+});
+export type RoomClip = z.infer<typeof RoomClipSchema>;
+
+/** How a project appears in the 3D room: its object, its place and what the visitor reads. */
+export const RoomDisplaySchema = z
+  .object({
+    object: z.enum(ROOM_OBJECT_IDS),
+    spot: z.enum(ROOM_SPOT_IDS),
+    colour: z.string().regex(/^#[0-9a-f]{6}$/iu, "Use a colour like #ffc83d"),
+    summary: z.string().min(1),
+    madeWith: z.array(z.string()).min(1),
+    numbers: z.array(z.object({ value: z.string().min(1), label: z.string().min(1) })).default([]),
+    /** One short text per labelled part of the object. */
+    labels: z.record(z.string(), z.string().min(1)),
+    clips: z.array(RoomClipSchema).min(1).max(2),
+  })
+  .superRefine(({ object, labels }, context) => {
+    const parts: readonly string[] = ROOM_OBJECTS[object];
+    Object.keys(labels)
+      .filter((part) => !parts.includes(part))
+      .forEach((part) => context.addIssue({ code: "custom", path: ["labels", part], message: `This object only has: ${parts.join(", ")}` }));
+  });
+export type RoomDisplay = z.infer<typeof RoomDisplaySchema>;
+
+/** The words of the scrolling story. Every scene of the timeline needs its text. */
+export const StorySchema = z.object({
+  word: z.string().min(1).max(10),
+  scenes: z.record(z.enum(STORY_SCENE_IDS), z.object({ title: z.string(), text: z.string() })),
+});
+export type Story = z.infer<typeof StorySchema>;
+
 /** Social links configuration */
 export const SocialLinksSchema = z.object({
   linkedin: HttpUrlSchema,
@@ -92,6 +143,7 @@ export const ExperienceSchema = z.object({
   title: z.string(),
   location: z.string(),
   dateRange: z.string(),
+  summary: z.string().optional(),
   bullets: z.array(z.string()),
 });
 export type Experience = z.infer<typeof ExperienceSchema>;
@@ -117,10 +169,11 @@ export const ProjectSchema = z.object({
   featured: z.boolean().optional(),
   media: ProjectMediaSchema.optional(),
   gallery: z.array(ProjectImageSchema).optional(),
+  room: RoomDisplaySchema.optional(),
   tagline: z.string(),
   techStack: z.array(z.string()),
   year: z.string(),
-  githubUrl: HttpUrlSchema,
+  githubUrl: HttpUrlSchema.or(z.literal("")),
   liveUrl: HttpUrlSchema.or(z.literal("")),
   bullets: z.array(z.string()),
 });

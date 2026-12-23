@@ -8,6 +8,7 @@ import certificationsData from "@/data/certifications.json";
 import languagesData from "@/data/languages.json";
 import leadershipData from "@/data/leadership.json";
 import siteConfigData from "@/data/site.json";
+import storyData from "@/data/story.json";
 import {
   ProfileSchema,
   type Profile,
@@ -27,6 +28,8 @@ import {
   type Leadership,
   SiteConfigSchema,
   type SiteConfig,
+  StorySchema,
+  type Story,
 } from "./types";
 
 /**
@@ -75,4 +78,9 @@ export const getLeadership = cache((): Leadership[] => {
 /** Validates and returns site configuration. */
 export const getSiteConfig = cache((): SiteConfig => {
   return SiteConfigSchema.parse(siteConfigData);
+});
+
+/** Validates and returns the words of the scrolling story. */
+export const getStory = cache((): Story => {
+  return StorySchema.parse(storyData);
 });

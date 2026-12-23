@@ -88,9 +88,8 @@ export function ContactForm() {
             placeholder="A little about the opportunity or project…"
           />
         </div>
-        <button className="button send-button" type="submit">
+        <button className="button button-yellow" type="submit">
           {status === "sending" ? "Sending…" : "Send message"}
-          <span aria-hidden="true">↗</span>
         </button>
       </fieldset>
       {status === "error" ? (

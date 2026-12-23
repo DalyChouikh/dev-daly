@@ -1,39 +1,42 @@
 import { compareDesc, isValid, parse } from "date-fns";
 import { enUS } from "date-fns/locale";
-import type { Experience, Project } from "@/lib/types";
+import type { Experience, Project, RoomDisplay } from "@/lib/types";
 
-export const PUBLIC_SECTION_IDS = ["hero", "work", "experience", "skills", "education", "projects", "about", "contact"] as const;
-export type PublicSectionId = typeof PUBLIC_SECTION_IDS[number];
+/** What the room and its panel show about a project. */
+export interface RoomProject {
+  id: string;
+  name: string;
+  room: RoomDisplay;
+  liveUrl: string;
+  githubUrl: string;
+}
 
-/** Separates selected work from the remaining engineering archive. */
-export function partitionProjects(projects: readonly Project[], featuredIds: readonly string[]): { featured: Project[]; archive: Project[] } {
-  const selectedIndexes = new Set<number>();
-  const featured: Project[] = [];
+/** The name visitors see, which can differ from the repository's name. */
+export function projectName({ displayTitle, title }: Project): string {
+  return displayTitle ?? title;
+}
 
-  if (featuredIds.length > 0) {
-    for (const id of new Set(featuredIds)) {
-      const index = projects.findIndex((entry) => entry.id === id);
-      if (index >= 0) {
-        selectedIndexes.add(index);
-        featured.push(projects[index]);
-      }
-    }
-  } else {
-    projects.forEach((entry, index) => {
-      if (entry.featured) {
-        selectedIndexes.add(index);
-        featured.push(entry);
-      }
-    });
-  }
+/** Projects with a place in the 3D room, in published order. Two projects cannot share a spot. */
+export function getRoomProjects(projects: readonly Project[]): RoomProject[] {
+  const taken = new Map<string, string>();
+  return projects.flatMap((project) => {
+    const { id, room, liveUrl, githubUrl } = project;
+    if (!room) return [];
+    const neighbour = taken.get(room.spot);
+    if (neighbour) throw new Error(`${id} and ${neighbour} are both placed on "${room.spot}"`);
+    taken.set(room.spot, id);
+    return [{ id, name: projectName(project), room, liveUrl, githubUrl }];
+  });
+}
 
-  const archive = projects
-    .map((entry, index) => ({ entry, index, year: /^\d{4}$/u.test(entry.year) ? Number(entry.year) : Number.NEGATIVE_INFINITY }))
-    .filter(({ index }) => !selectedIndexes.has(index))
-    .sort((a, b) => a.year === b.year ? a.index - b.index : b.year - a.year)
-    .map(({ entry }) => entry);
+/** Everything that has no place in the room, newest first. */
+export function getOtherProjects(projects: readonly Project[]): Project[] {
+  return projects.filter(({ room }) => !room).toSorted((a, b) => b.year.localeCompare(a.year));
+}
 
-  return { featured, archive };
+/** Joins names the way people write them: "Go, React and PostgreSQL". */
+export function listInWords(items: readonly string[]): string {
+  return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(items);
 }
 
 /** Orders professional roles without mutating published content. */
@@ -55,14 +58,12 @@ export function sortExperience(entries: readonly Experience[]): Experience[] {
     .map(({ entry }) => entry);
 }
 
+/** Writes "Sept 2024 — Present" as "Sept 2024 to now". */
+export function formatDateRange(dateRange: string): string {
+  return normalizeContentText(dateRange).replace(/\s*[-–—]\s*/u, " to ").replace(/\bPresent$/iu, "now");
+}
+
 /** Normalizes extracted PDF text for public prose. */
 export function normalizeContentText(value: string): string {
   return value.replace(/(\p{L})-[\t ]*\r?\n[\t ]*(?=\p{L})/gu, "$1").replace(/\s+/gu, " ").trim();
-}
-
-/** Resolves legacy publishing configuration into supported public sections. */
-export function getPortfolioSectionOrder(configured: readonly string[]): PublicSectionId[] {
-  const supported = new Set<string>(PUBLIC_SECTION_IDS);
-  const requested = configured.filter((id): id is PublicSectionId => supported.has(id));
-  return [...new Set([...requested, ...PUBLIC_SECTION_IDS])];
 }

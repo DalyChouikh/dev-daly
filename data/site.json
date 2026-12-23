@@ -9,13 +9,28 @@
     "about",
     "contact"
   ],
-  "featuredProjectIds": ["DalyChouikh-TapNShow", "DalyChouikh-ai-copilot-tool"],
-  "theme": "olive-editorial",
+  "featuredProjectIds": [
+    "DalyChouikh-TapNShow",
+    "DalyChouikh-ai-copilot-tool"
+  ],
+  "theme": "felfas",
   "resumeUrl": "/resume.pdf",
   "navItems": [
-    { "id": "work", "label": "Work" },
-    { "id": "experience", "label": "Experience" },
-    { "id": "about", "label": "About" },
-    { "id": "contact", "label": "Contact" }
+    {
+      "id": "story",
+      "label": "My story"
+    },
+    {
+      "id": "projects",
+      "label": "Projects"
+    },
+    {
+      "id": "experience",
+      "label": "Experience"
+    },
+    {
+      "id": "contact",
+      "label": "Contact"
+    }
   ]
 }

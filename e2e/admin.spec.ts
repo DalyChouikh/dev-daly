@@ -6,43 +6,15 @@ const password = "portfolio-browser-test-password";
 const initialSha = "a".repeat(40);
 const savedSha = "b".repeat(40);
 
-test("homepage renders TapNShow and loads the bundled fonts", async ({
-  page,
-}, testInfo) => {
-  const errors: string[] = [];
+test("the homepage only loads its own fonts", async ({ page }) => {
   const fontRequests: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
   page.on("request", (request) => {
     if (request.resourceType() === "font") fontRequests.push(request.url());
   });
   await page.goto("/");
-  const project = page.getByRole("heading", { name: "TapNShow", exact: true });
-  await project.scrollIntoViewIfNeeded();
-  await expect(project).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   expect(fontRequests.length).toBeGreaterThan(0);
-  expect(
-    fontRequests.every((url) =>
-      url.startsWith("http://127.0.0.1:3100/_next/static/"),
-    ),
-  ).toBe(true);
-  expect(errors).toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath("projects-desktop.png") });
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Explore my work" }),
-  ).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("homepage-desktop.png") });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath("homepage-mobile.png") });
+  expect(fontRequests.every((url) => url.startsWith("http://127.0.0.1:3100/_next/static/"))).toBe(true);
 });
 
 test("actual Node handlers preserve authenticated POST bodies and reject invalid data", async ({

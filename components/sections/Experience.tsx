@@ -1,51 +1,29 @@
+import { formatDateRange, normalizeContentText, sortExperience } from "@/lib/portfolio";
 import type { Experience as ExperienceEntry } from "@/lib/types";
-import { sortExperience } from "@/lib/portfolio";
-import {
-  BulletList,
-  ExternalLink,
-  SectionHeading,
-} from "@/components/ui/PortfolioPrimitives";
 
-/** Full career history with clear employer, role, and chronology. */
-export function Experience({
-  entries,
-}: {
-  entries: readonly ExperienceEntry[];
-}) {
+/** Jobs and internships, current work first. */
+export function Experience({ entries }: { entries: readonly ExperienceEntry[] }) {
   return (
-    <section className="experience section" id="experience">
-      <SectionHeading
-        title="Experience"
-        description="From independent delivery to product teams."
-      />
-      <div className="career-list">
-        {sortExperience(entries).map((entry) => (
-          <article
-            className="career"
-            key={entry.id}
-            data-experience={entry.id}
-            data-reveal="career"
-          >
-            <div className="career-company">
-              <p className="date">{entry.dateRange}</p>
-              <h3>
-                {entry.companyUrl ? (
-                  <ExternalLink href={entry.companyUrl}>
-                    {entry.company}
-                  </ExternalLink>
-                ) : (
-                  entry.company
-                )}
-              </h3>
-              <p className="location">{entry.location}</p>
-            </div>
-            <div className="career-body">
-              <h4>{entry.title}</h4>
-              <BulletList items={entry.bullets} />
-            </div>
-          </article>
-        ))}
-      </div>
+    <section className="block" id="experience">
+      <h2>Where I’ve worked</h2>
+      {sortExperience(entries).map(({ id, company, companyUrl, title, location, dateRange, summary, bullets }) => (
+        <article className="job" key={id} data-experience={id}>
+          <header>
+            <h3>{companyUrl ? <a href={companyUrl}>{company}</a> : company}</h3>
+            <p>{title}</p>
+            <p>{formatDateRange(dateRange)}</p>
+            <p>{location}</p>
+          </header>
+          <div>
+            {summary ? <p className="job-summary">{summary}</p> : null}
+            <ul>
+              {bullets.map((bullet) => (
+                <li key={bullet}>{normalizeContentText(bullet)}</li>
+              ))}
+            </ul>
+          </div>
+        </article>
+      ))}
     </section>
   );
 }

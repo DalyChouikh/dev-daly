@@ -1,0 +1,78 @@
+/**
+ * The story as a timeline. One unit is one screen height of scrolling.
+ * Everything that moves asks this file "when", so scenes can be retimed in one place.
+ */
+
+/** Moments with words on the screen, in order. The words themselves live in data/story.json. */
+export const STORY_SCENES = {
+  intro: { from: -1, to: 0.7 },
+  remotes: { from: 0.95, to: 2.25 },
+  phones: { from: 2.7, to: 3.85 },
+  desktops: { from: 4.3, to: 5.45 },
+  games: { from: 6, to: 6.85 },
+  meeting: { from: 7.2, to: 8 },
+  question: { from: 8.02, to: 8.85 },
+  lesson: { from: 9, to: 10.2 },
+  decision: { from: 10.35, to: 11.05 },
+  room: { from: 11.25, to: Number.POSITIVE_INFINITY },
+} as const satisfies Record<string, { from: number; to: number }>;
+
+export type StorySceneId = keyof typeof STORY_SCENES;
+export const STORY_SCENE_IDS = Object.keys(STORY_SCENES) as [StorySceneId, ...StorySceneId[]];
+
+/** Where the timeline ends, and where the navigation jumps to for the projects. */
+export const TIMELINE_END = 12.6;
+export const PROJECTS_AT = 11.6;
+/** From here on the objects in the room can be opened. */
+export const ROOM_OPENS_AT = 11.2;
+
+/** Portrait screens only show part of the desk, so scrolling walks this far to each side of its middle. */
+export const DESK_WALK = 4.3;
+
+/** Background colours of the page at given moments, blended in between. */
+export const BACKDROPS: readonly { at: number; colour: string }[] = [
+  { at: 0, colour: "#ffc83d" },
+  { at: 2.2, colour: "#ffc83d" },
+  { at: 2.6, colour: "#ff7a59" },
+  { at: 3.8, colour: "#ff7a59" },
+  { at: 4.2, colour: "#4fc6b4" },
+  { at: 5.4, colour: "#4fc6b4" },
+  { at: 5.9, colour: "#24306e" },
+];
+
+export const clamp = (value: number, low = 0, high = 1): number => Math.max(low, Math.min(high, value));
+export const mix = (from: number, to: number, amount: number): number => from + (to - from) * amount;
+
+/** How far `now` is between two moments, from 0 to 1. */
+export const between = (now: number, from: number, to: number): number => clamp((now - from) / (to - from));
+
+/** The moment a portrait screen shows this place on the desk, given from left (-) to right (+). */
+export const momentAtDesk = (x: number): number => mix(ROOM_OPENS_AT, TIMELINE_END, between(x, -DESK_WALK, DESK_WALK));
+
+/**
+ * Height of one screen of the story, in pixels. It is read from the section itself, because the
+ * window's own height changes while phones show and hide their address bar.
+ */
+export const storyScreen = (track: HTMLElement): number => track.offsetHeight / Number(getComputedStyle(track).getPropertyValue("--screens"));
+
+/** Starts and stops gently. */
+export const easeInOut = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+
+/** Lands with a small overshoot. */
+export const easeOutBack = (t: number): number => {
+  const overshoot = 1.6;
+  return 1 + (overshoot + 1) * (t - 1) ** 3 + overshoot * (t - 1) ** 2;
+};
+
+/** Share of the remaining distance to cover this frame, whatever the frame rate. */
+export const follow = (speed: number, delta: number): number => 1 - Math.exp(-delta * speed);
+
+/** Opacity and vertical offset of a scene's words. */
+export function captionState(id: StorySceneId, now: number): { opacity: number; offset: number } {
+  const { from, to } = STORY_SCENES[id];
+  const leaving = Number.isFinite(to);
+  return {
+    opacity: Math.min(between(now, from, from + 0.22), leaving ? 1 - between(now, to - 0.18, to) : 1),
+    offset: (1 - between(now, from, from + 0.3)) * 40 - (leaving ? between(now, to - 0.2, to) * 40 : 0),
+  };
+}

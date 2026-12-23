@@ -6,7 +6,11 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:3100",
     ...devices["Desktop Chrome"],
-    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH },
+    launchOptions: {
+      executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+      // Draws the 3D without a graphics card, so the tests run on any machine.
+      args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    },
   },
   webServer: {
     command: "bun run start --hostname 127.0.0.1 --port 3100",

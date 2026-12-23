@@ -1,80 +1,57 @@
-import { Fragment, type ReactNode } from "react";
 import type { Metadata } from "next";
-import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { Hero } from "@/components/sections/Hero";
-import { SelectedWork } from "@/components/sections/SelectedWork";
-import { Experience } from "@/components/sections/Experience";
-import { Skills } from "@/components/sections/Skills";
-import { Education } from "@/components/sections/Education";
-import { Projects } from "@/components/sections/Projects";
-import { About } from "@/components/sections/About";
+import { Background } from "@/components/sections/Background";
 import { Contact } from "@/components/sections/Contact";
-import { PortfolioMotion } from "@/components/ui/PortfolioMotion";
+import { Experience } from "@/components/sections/Experience";
+import { OtherProjects } from "@/components/sections/OtherProjects";
+import { Skills } from "@/components/sections/Skills";
+import { RoomList } from "@/components/world/RoomList";
+import { World } from "@/components/world/World";
 import {
+  getCertifications,
+  getEducation,
+  getExperience,
+  getLanguages,
+  getLeadership,
   getProfile,
   getProjects,
-  getExperience,
-  getSkills,
-  getEducation,
-  getLeadership,
-  getCertifications,
-  getLanguages,
   getSiteConfig,
+  getSkills,
+  getStory,
 } from "@/lib/data";
-import {
-  getPortfolioSectionOrder,
-  partitionProjects,
-  type PublicSectionId,
-} from "@/lib/portfolio";
+import { getOtherProjects, getRoomProjects } from "@/lib/portfolio";
 import "./portfolio.css";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-/** Composes validated content on the server with small interactive islands. */
+/** The story and the room come first, the facts follow. Everything except the 3D is rendered on the server. */
 export default function HomePage() {
   const profile = getProfile();
-  const site = getSiteConfig();
-  const { featured, archive } = partitionProjects(
-    getProjects(),
-    site.featuredProjectIds,
-  );
-  const sections: Record<PublicSectionId, ReactNode> = {
-    hero: <Hero profile={profile} />,
-    work: <SelectedWork projects={featured} />,
-    experience: <Experience entries={getExperience()} />,
-    skills: <Skills categories={getSkills()} />,
-    education: <Education entries={getEducation()} />,
-    projects: (
-      <Projects projects={archive} githubUrl={profile.socialLinks.github} />
-    ),
-    about: (
-      <About
-        profile={profile}
-        leadership={getLeadership()}
-        certifications={getCertifications()}
-        languages={getLanguages()}
-      />
-    ),
-    contact: <Contact profile={profile} resumeUrl={site.resumeUrl} />,
-  };
+  const { navItems, resumeUrl } = getSiteConfig();
+  const projects = getProjects();
+  const roomProjects = getRoomProjects(projects);
+  const name = profile.displayName ?? profile.name;
+  const signature = `${name}, ${profile.title.replace("&", "and").toLowerCase().replace(/\bai\b/u, "AI")} in ${profile.location}`;
+
   return (
-    <div className="portfolio-shell olive" id="top">
-      <a className="skip-link" href="#work">
-        Skip to work
+    <div className="site">
+      <a className="skip-link" href="#experience">
+        Skip to experience
       </a>
-      <Navbar
-        items={site.navItems}
-        resumeUrl={site.resumeUrl}
-        name={profile.displayName ?? profile.name}
-      />
-      <main id="main-content">
-        {getPortfolioSectionOrder(site.sectionOrder).map((id) => (
-          <Fragment key={id}>{sections[id]}</Fragment>
-        ))}
+      <noscript>
+        <style>{".world-canvas,.world-tags,.panel,.caption:not([data-scene=intro]){display:none!important}.world{height:auto!important}.room-list{position:static!important;clip-path:none!important;width:auto!important;height:auto!important}"}</style>
+      </noscript>
+      <World story={getStory()} projects={roomProjects} navItems={navItems} resumeUrl={resumeUrl} name={name} signature={signature}>
+        <RoomList projects={roomProjects} />
+      </World>
+      <main>
+        <Experience entries={getExperience()} />
+        <OtherProjects projects={getOtherProjects(projects)} githubUrl={profile.socialLinks.github} />
+        <Skills categories={getSkills()} />
+        <Background education={getEducation()} leadership={getLeadership()} certifications={getCertifications()} languages={getLanguages()} />
+        <Contact profile={profile} resumeUrl={resumeUrl} />
       </main>
       <Footer profile={profile} />
-      <PortfolioMotion />
     </div>
   );
 }

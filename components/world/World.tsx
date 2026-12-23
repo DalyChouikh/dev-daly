@@ -1,0 +1,238 @@
+"use client";
+
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
+import { ProjectPanel } from "@/components/world/ProjectPanel";
+import { wantsLessMotion } from "@/lib/motion";
+import type { RoomProject } from "@/lib/portfolio";
+import type { NavItem, Story } from "@/lib/types";
+import type { World as WorldEngine } from "@/lib/world";
+import { ROOM_SPOTS } from "@/lib/world/catalogue";
+import { momentAtDesk, PROJECTS_AT, STORY_SCENE_IDS, storyScreen, type StorySceneId } from "@/lib/world/timeline";
+
+/** Navigation targets that are moments of the story instead of sections further down. */
+const STORY_STOPS = new Map([
+  ["story", 0],
+  ["projects", PROJECTS_AT],
+]);
+/** Longer jumps fade out and in instead of racing through every scene. */
+const LONGEST_SCROLL = 3;
+const CURTAIN_MS = 260;
+
+type Status = "loading" | "ready" | "unavailable";
+
+interface WorldProps {
+  story: Story;
+  projects: readonly RoomProject[];
+  navItems: readonly NavItem[];
+  resumeUrl: string;
+  name: string;
+  /** Shown under the introduction, for example "Daly Chouikh, engineer in Monastir". */
+  signature: string;
+  /** The same projects as a plain list, for search engines and browsers without 3D. */
+  children: ReactNode;
+}
+
+function need<Element>(element: Element | null | undefined): Element {
+  if (!element) throw new Error("The world was mounted without all of its elements");
+  return element;
+}
+
+/** The scrolling story and the 3D room. The words are plain HTML, the picture loads on top of them. */
+export function World({ story, projects, navItems, resumeUrl, name, signature, children }: WorldProps) {
+  const track = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const word = useRef<HTMLHeadingElement>(null);
+  const labels = useRef<HTMLDivElement>(null);
+  const lines = useRef<SVGPathElement>(null);
+  const engine = useRef<WorldEngine | null>(null);
+  const curtain = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Filled by the elements themselves as they mount. The engine reads them, React never does.
+  const [captions] = useState(() => new Map<StorySceneId, HTMLElement>());
+  const [tags] = useState(() => new Map<string, HTMLElement>());
+  const [status, setStatus] = useState<Status>("loading");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [travelling, setTravelling] = useState(false);
+  const openProject = projects.find(({ id }) => id === openId) ?? null;
+
+  const show = useCallback((id: string | null) => {
+    engine.current?.open(id);
+    setOpenId(id);
+  }, []);
+
+  const close = useCallback(() => {
+    const tag = openId ? tags.get(openId) : null;
+    show(null);
+    tag?.focus({ preventScroll: true });
+  }, [openId, show, tags]);
+
+  useEffect(() => {
+    let abandoned = false;
+    async function start() {
+      const root = need(track.current);
+      // The variable also names a fallback font, which some devices do not have.
+      const [displayFont] = getComputedStyle(root).getPropertyValue("--font-grandstander").split(",");
+      const fontReady = document.fonts.load(`700 40px ${displayFont}`).catch(() => []);
+      const [{ createWorld }] = await Promise.all([import("@/lib/world"), fontReady]);
+      if (abandoned) return;
+      const world = await createWorld({
+        root,
+        track: root,
+        stage: need(stage.current),
+        canvas: need(canvas.current),
+        word: need(word.current),
+        labels: need(labels.current),
+        lines: need(lines.current),
+        captions,
+        tags,
+        projects: projects.map(({ id, room }) => ({ id, object: room.object, spot: room.spot, colour: room.colour })),
+        displayFont,
+        reducedMotion: wantsLessMotion(),
+        onPick: show,
+      });
+      if (abandoned) {
+        world.dispose();
+        return;
+      }
+      engine.current = world;
+      setStatus("ready");
+    }
+    // Without WebGL the plain list of projects takes over.
+    start().catch((error: Error) => {
+      if (abandoned) return;
+      setStatus("unavailable");
+      if (process.env.NODE_ENV === "development") reportError(error);
+    });
+    return () => {
+      abandoned = true;
+      engine.current?.dispose();
+      engine.current = null;
+    };
+  }, [projects, show, captions, tags]);
+
+  useEffect(() => {
+    if (!openId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openId, close]);
+
+  useEffect(() => () => clearTimeout(curtain.current), []);
+
+  const pageTopOf = (moment: number) => {
+    const section = need(track.current);
+    return section.offsetTop + moment * storyScreen(section);
+  };
+
+  /** Phones only show part of the desk, so focusing a name tag that is out of sight scrolls to it. */
+  function reveal(tag: HTMLElement, { room }: RoomProject) {
+    const { left, width } = tag.getBoundingClientRect();
+    const middle = left + width / 2;
+    if (middle > 0 && middle < window.innerWidth) return;
+    window.scrollTo({ top: pageTopOf(momentAtDesk(ROOM_SPOTS[room.spot].position[0])), behavior: wantsLessMotion() ? "instant" : "smooth" });
+  }
+
+  function travel(event: MouseEvent<HTMLAnchorElement>, id: string) {
+    show(null);
+    const moment = STORY_STOPS.get(id);
+    if (moment === undefined || status !== "ready") return;
+    event.preventDefault();
+    const top = pageTopOf(moment);
+    if (Math.abs(top - window.scrollY) < window.innerHeight * LONGEST_SCROLL) {
+      window.scrollTo({ top, behavior: wantsLessMotion() ? "instant" : "smooth" });
+      return;
+    }
+    setTravelling(true);
+    curtain.current = setTimeout(() => {
+      window.scrollTo({ top, behavior: "instant" });
+      engine.current?.jumpTo(moment);
+      setTravelling(false);
+    }, CURTAIN_MS);
+  }
+
+  function showNext() {
+    const index = projects.findIndex(({ id }) => id === openId);
+    show(projects[(index + 1) % projects.length].id);
+  }
+
+  const keep = <Id,>(elements: Map<Id, HTMLElement>, id: Id) => (element: HTMLElement | null) => {
+    if (element) elements.set(id, element);
+    else elements.delete(id);
+  };
+
+  return (
+    <section ref={track} className="world" id="story" data-status={status} data-open={openId !== null} data-travelling={travelling} aria-label="My story and projects">
+      <div ref={stage} className="world-stage">
+        <h1 ref={word} className="world-word">
+          <span className="visually-hidden">{signature}</span>
+          <span aria-hidden="true">{story.word}</span>
+        </h1>
+        <canvas ref={canvas} className="world-canvas" aria-hidden="true" />
+
+        <header className="world-header">
+          <a href="#story" className="world-logo" onClick={(event) => travel(event, "story")} aria-label={`${name}, back to the start`}>
+            <BrandLogo label="" />
+          </a>
+          <nav aria-label="Main">
+            {navItems.map(({ id, label }) => (
+              <a key={id} href={`#${id}`} className="button nav-link" onClick={(event) => travel(event, id)}>
+                {label}
+              </a>
+            ))}
+            <a href={resumeUrl} className="button button-yellow" target="_blank" rel="noopener">
+              Résumé
+            </a>
+          </nav>
+        </header>
+
+        {STORY_SCENE_IDS.map((id) => {
+          const { title, text } = story.scenes[id];
+          return (
+            <div key={id} ref={keep(captions, id)} className="caption" data-scene={id}>
+              {title ? <p className="caption-title">{title}</p> : null}
+              {text ? <p className="caption-text">{text}</p> : null}
+              {id === "intro" ? <p className="caption-signature">{signature}</p> : null}
+              {id === "room" ? <p className="caption-hint">Scroll for more.</p> : null}
+            </div>
+          );
+        })}
+
+        <div className="world-tags">
+          {projects.map((project) => (
+            <button
+              key={project.id}
+              ref={keep(tags, project.id)}
+              type="button"
+              className="world-tag"
+              tabIndex={-1}
+              onClick={() => show(project.id)}
+              onFocus={(event) => reveal(event.currentTarget, project)}
+            >
+              {project.name}
+            </button>
+          ))}
+        </div>
+
+        <svg className="world-lines" aria-hidden="true">
+          <path ref={lines} />
+        </svg>
+        <div ref={labels} className="world-labels" aria-hidden="true">
+          {openProject
+            ? Object.entries(openProject.room.labels).map(([part, text]) => (
+                <p key={`${openProject.id} ${part}`} data-label={part}>
+                  {text}
+                </p>
+              ))
+            : null}
+        </div>
+
+        <ProjectPanel project={openProject} onClose={close} onNext={showNext} />
+        <div className="world-curtain" aria-hidden="true" />
+      </div>
+      {children}
+    </section>
+  );
+}

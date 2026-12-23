@@ -3,12 +3,12 @@
     "id": "gdg-issatso",
     "organization": "Google Developer Groups on Campus - ISSATSo",
     "organizationUrl": "https://gdg.community.dev/gdg-on-campus-higher-institute-of-applied-science-and-technology-sousse-tunisia/",
-    "role": "Team Management Member (GDG Platform)",
+    "role": "Team Management and Technical Committee member",
     "location": "Sousse, Tunisia",
     "dateRange": "Nov 2022 — Present",
     "bullets": [
-      "Developed a campus URL management platform using Go and React, featuring Google OAuth authentication, customizable QR codes, and link analytics.",
-      "Collaborated with GDG members on Hackwarts 2.0 and Choufli Hal 2.0 hackathon registration portals, and initiated TapNShow to address meeting coordination needs."
+      "Built the club’s URL shortener and QR code tool, and started TapNShow for its meetings.",
+      "Main contributor to the Hackwarts 2.0 and Choufli Hal 2.0 hackathon portals."
     ]
   }
 ]

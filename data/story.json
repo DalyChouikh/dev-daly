@@ -1,0 +1,45 @@
+{
+  "word": "Felfas",
+  "scenes": {
+    "intro": {
+      "title": "",
+      "text": "That’s what they called me at home. It’s Tunisian for a tinkerer: someone who enjoys experimenting with things and fixing them. With me, it was always tech."
+    },
+    "remotes": {
+      "title": "TV remotes.",
+      "text": ""
+    },
+    "phones": {
+      "title": "Phones.",
+      "text": ""
+    },
+    "desktops": {
+      "title": "Old desktops.",
+      "text": "Only basic stuff. I just liked opening things and trying to fix them."
+    },
+    "games": {
+      "title": "I also loved games. At 16, I was playing San Andreas Multiplayer.",
+      "text": ""
+    },
+    "meeting": {
+      "title": "In one server I met a kid from Greece.",
+      "text": "He was 14. He read books and already knew how to code."
+    },
+    "question": {
+      "title": "He was trying to make his own multiplayer server. I asked him how.",
+      "text": ""
+    },
+    "lesson": {
+      "title": "So he started teaching me Java.",
+      "text": "What it is, how to use Eclipse, how to print hello."
+    },
+    "decision": {
+      "title": "I already wanted to study computer science. After that, I was sure.",
+      "text": ""
+    },
+    "room": {
+      "title": "I still open things. Now I build them too.",
+      "text": "Pick one and open it."
+    }
+  }
+}

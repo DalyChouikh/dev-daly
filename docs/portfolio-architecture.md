@@ -1,42 +1,70 @@
-# Portfolio architecture
+# How the portfolio works
 
-## Public rendering
+## The page
 
-`app/page.tsx` reads the validated content through `lib/data.ts` and composes typed server components. `lib/portfolio.ts` owns featured selection, stable career ordering, supported section ordering, and PDF text normalization. The page order comes from `data/site.json`; missing required public sections are appended so published configuration cannot accidentally remove career or contact content.
+`app/page.tsx` reads validated content through `lib/data.ts` and renders it on the server. From top to bottom:
 
-The public section components receive their data as props. Navigation does not import the complete content store into a client component. Community, certifications, and spoken languages are grouped within About; all twelve projects remain available between Selected work and Other projects.
+1. `components/world/World.tsx`: the scrolling story and the room with the projects.
+2. `components/sections/`: experience, other projects, skills, school and community, contact.
 
-Only three public components require JavaScript:
+`lib/portfolio.ts` decides which projects stand in the room (they have a `room` entry), which ones go to "More things I built", and the order of the jobs.
 
-- `MobileNav` adds Escape and close-on-navigation behavior to native `<details>`.
-- `ContactForm` validates native inputs, blocks duplicate submissions, disables pending fields, checks the service response, and preserves the draft on failure.
-- `PortfolioMotion` applies once-only native reveal animations to already-visible HTML. It disconnects observers and cancels animations on cleanup or a reduced-motion preference change.
+## Two halves: words and picture
 
-The hero uses a bounded CSS animation. Reduced motion disables travel and smooth scrolling. Content and native project disclosures work without JavaScript; sending the contact form requires JavaScript and an email provider configured on the server.
+- **React owns the words**: titles, captions, name tags, buttons and the project panel. They are normal HTML, so search engines, screen readers and the keyboard can use them.
+- **`lib/world` owns the picture**: plain TypeScript with three.js and no React. `createWorld()` receives the elements, follows the scroll position by itself, and only moves the HTML it was given.
 
-`app/portfolio.css` scopes the Olive design to `.portfolio-shell`; admin pages retain their existing theme. Hanken Grotesk and the admin fonts load locally through `next/font/local`. The previous public animation wrappers, glass-card components, duplicated design constants, and unused Framer Motion dependency have been removed.
+They meet in one place, `World.tsx`: React calls `open(id)`, `jumpTo(moment)` and `dispose()`, and the world calls `onPick(id)` when someone clicks an object.
 
-## Content and media
+The 3D code is a separate download that starts after the page is readable. If the browser has no WebGL or no JavaScript, `RoomList` shows the same projects as a plain list.
 
-Continue editing the existing `data/*.json` through Git or `/admin`. Optional presentation fields preserve compatibility with existing projects and generated drafts:
+## `lib/world`
 
-- Profile: `displayName`, `introduction`, and `bio` paragraphs.
-- Project: `displayTitle`, `category`, `engineeringIntro`, `featured`, `media`, and `gallery`.
-- Site: `featuredProjectIds`, an ordered array of existing project IDs. An empty array uses optional project `featured` flags. Unselected projects remain in the archive, sorted by year.
+| File | What it does |
+| --- | --- |
+| `timeline.ts` | When everything happens. One unit is one screen of scrolling. |
+| `catalogue.ts` | The objects and the places in the room. No 3D code, so tests and validation can import it. |
+| `kit.ts` | The comic look: solids, ink, creases, and parts that open. |
+| `objects/` | One file per project object. |
+| `story/` | The remote, the phone, the desktop, the monitor, the town and the two characters. |
+| `room.ts` | Desk, wall, shelves, window. |
+| `showcase.ts` | Places, picks and opens the project objects. |
+| `labels.ts`, `overlay.ts` | Where the HTML goes on top of the picture. |
+| `quality.ts` | Lowers the sharpness when a device cannot keep up. |
 
-An image media object contains `type: "image"`, a rooted `src`, descriptive `alt`, and positive integer `width`/`height`. Video uses `type: "video"` and requires a rooted `poster` as well. Galleries contain image objects. These paths refer to files under `public/`; publishing JSON does not upload the underlying image or video file. Add new media to Git before referencing it through the admin. External, protocol-relative, query/hash, and traversal media paths are rejected by the publishing schema.
+### Add a project to the room
 
-The original TapNShow film is stored at `public/media/projects/tapnshow-launch.mp4`. It uses native controls, inline playback, metadata preload, and a poster; it never autoplays. Its SHA-256 is `170f2c50c7bfef20db85197de586756d3df87a2c5d4e35d9befa84eae1030fba`.
+1. Add the clip and its poster to `public/media/room/`. Use demo data only.
+2. Give the project a `room` entry in `data/projects.json`: object, spot, colour, labels, summary, numbers, clips, made with.
+3. Every label must belong to a part listed for that object in `ROOM_OBJECTS`. The tests check this, and that the files exist.
 
-`public/brand/` contains the selected A logo system, downloadable kit, usage guide, and sharing image. `components/brand/BrandLogo.tsx` renders the same path geometry with `currentColor`; the mark does not depend on a font. App icons use Next.js file conventions.
+### Add a new object
 
-## Admin and delivery
+1. Add its id and the parts that carry labels to `ROOM_OBJECTS` in `catalogue.ts`.
+2. Build it in `objects/<id>.ts` with `defineObject` and register it in `objects/index.ts`.
+3. Give it a free spot from `ROOM_SPOTS`, or add a spot.
 
-The signed-session, route authorization, schema validation, and optimistic GitHub revision workflow remain in place. Every optional display field must survive `SectionDataSchemas` parsing before it can be published. A failed deployment does not replace the editor’s latest GitHub content with older bundled JSON.
+## Content
 
-`/api/contact` remains the delivery service. Browser tests intercept successful and failed delivery responses, so they verify UI behavior without sending email. Real delivery requires the provider credentials described in the root README.
+Content lives in `data/*.json` and every file has a schema in `lib/types.ts`. A wrong file stops the build instead of reaching visitors. The words of the story are in `data/story.json`.
 
+These older project and site fields are still accepted because the admin uses them, but the page ignores them: `category`, `engineeringIntro`, `featured`, `media`, `gallery`, `featuredProjectIds`, `sectionOrder` and `theme`. They go away with the admin rework.
 
-## Verification
+The music in the Delify clip is licensed under CC BY 4.0, which asks for visible credit. The credit is part of the clip's data and shows next to its sound button. Do not remove it.
 
-Run `bun run typecheck`, `bun run lint`, `bun test tests`, `bun run build`, and `bun run test:e2e`. The browser suite covers the published content, complete archive details, desktop/tablet/phone layouts, navigation, contact outcomes, video playback/seeking, no-JavaScript rendering, and the existing admin security workflow. Run `bun audit` for the application dependency tree.
+## Admin and email
+
+Signed sessions, authorisation on every route, validation before publishing, and GitHub revisions that stop two edits from overwriting each other are unchanged. `/api/contact` sends the contact form.
+
+## Checks
+
+```bash
+bun run typecheck
+bun run lint
+bun run test
+bun run build
+bun run test:e2e
+bun audit
+```
+
+The browser tests open the page at four sizes, open projects with the mouse and the keyboard, follow the navigation, play a clip with sound, and check the page without 3D and without JavaScript. They never send email or publish content.

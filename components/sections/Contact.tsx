@@ -1,45 +1,37 @@
-import type { Profile } from "@/lib/types";
-import { ExternalLink } from "@/components/ui/PortfolioPrimitives";
 import { ContactForm } from "@/components/sections/ContactForm";
+import type { Profile } from "@/lib/types";
 
-/** Server-rendered contact details surround a small submission island. */
-export function Contact({
-  profile,
-  resumeUrl,
-}: {
-  profile: Profile;
-  resumeUrl: string;
-}) {
+/** The invitation to write, with the contact form and direct links. */
+export function Contact({ profile, resumeUrl }: { profile: Profile; resumeUrl: string }) {
+  const { bio = [], email, phone, socialLinks } = profile;
   return (
-    <section className="contact section" id="contact">
-      <div className="contact-copy" data-reveal="contact">
-        <h2>
-          Let’s build
-          <br />
-          something useful.
-        </h2>
-        <p>
-          Have a role, a project, or an interesting engineering problem? Tell me
-          about it.
-        </p>
-        <a className="email" href={"mailto:" + profile.email}>
-          {profile.email}
-        </a>
-        <div className="contact-meta">
-          <p>{profile.location}</p>
-          <a href={"tel:" + profile.phone.replace(/[^\d+]/g, "")}>
-            {profile.phone}
-          </a>
+    <section className="block block-blue" id="contact">
+      <h2>Got something to open?</h2>
+      <div className="columns">
+        <div className="contact-intro">
+          {bio.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <ul>
+            <li>
+              <a href={`mailto:${email}`}>{email}</a>
+            </li>
+            <li>
+              <a href={`tel:${phone.replace(/[^\d+]/gu, "")}`}>{phone}</a>
+            </li>
+            <li>
+              <a href={socialLinks.linkedin}>LinkedIn</a>
+            </li>
+            <li>
+              <a href={socialLinks.github}>GitHub</a>
+            </li>
+            <li>
+              <a href={resumeUrl}>Résumé (PDF)</a>
+            </li>
+          </ul>
         </div>
-        <div className="project-links">
-          <ExternalLink href={profile.socialLinks.linkedin}>
-            LinkedIn
-          </ExternalLink>
-          <ExternalLink href={profile.socialLinks.github}>GitHub</ExternalLink>
-          <ExternalLink href={resumeUrl}>Résumé</ExternalLink>
-        </div>
+        <ContactForm />
       </div>
-      <ContactForm />
     </section>
   );
 }

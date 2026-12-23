@@ -1,18 +1,16 @@
-import type { Profile } from "@/lib/types";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import type { Profile } from "@/lib/types";
 
-/** A compact close repeats the selected identity and a route to the top. */
+/** Closes the page with the logo and a way back to the start. */
 export function Footer({ profile }: { profile: Profile }) {
   return (
     <footer className="footer">
-      <a className="brand" href="#top" aria-label="Back to top">
-        <BrandLogo label={profile.displayName ?? profile.name} />
-      </a>
+      <BrandLogo label={profile.displayName ?? profile.name} />
       <p>
-        {profile.name} · {profile.title}
+        {profile.name}, {profile.location}
       </p>
-      <a href="#top">
-        Back to top <span aria-hidden="true">↑</span>
+      <a className="button" href="#story">
+        Back to the start
       </a>
     </footer>
   );

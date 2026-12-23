@@ -1,6 +1,6 @@
 # Daly’s portfolio
 
-The public site uses the approved Olive editorial identity, custom `daly.` wordmark, and Hanken Grotesk. The authenticated admin publishes validated JSON through GitHub. See the [architecture and content guide](docs/portfolio-architecture.md) for the public sections, featured projects, and media.
+A scrolling 3D story that ends in a room where every object is a project you can open. The admin publishes validated JSON through GitHub. See [how it works and how to add a project](docs/portfolio-architecture.md) and the [design rules](DESIGN.md).
 
 ## Prerequisites
 
@@ -112,7 +112,7 @@ Push to `main` branch. Vercel auto-deploys on every push.
 
 Access `/admin` on your deployed site. Login with the `ADMIN_PASSWORD` you set.
 
-The admin workspace uses the same Olive identity as the public portfolio. Its inventory reads current repository content through authenticated APIs, so counts remain current while deployments are pending. Editors retain local changes on failed saves and conflicts, and GitHub drafts update an existing project by ID while preserving its display and media settings.
+The admin still uses the earlier olive theme. Its inventory reads current repository content through authenticated APIs, so counts remain current while deployments are pending. Editors retain local changes on failed saves and conflicts, and GitHub drafts update an existing project by ID while preserving its display and media settings.
 
 Contact notifications use the Olive email template with both HTML and plain-text alternatives. Run `bun run preview:email` to regenerate the clearly labelled, fictional specimen at `/preview/contact-email.html`. This command writes preview files only; it does not send email. The real template uses the configured HTTPS `NEXT_PUBLIC_APP_URL` for the portfolio and PNG logo; if that value is missing or unsafe, the notification keeps its text identity and omits those links.
 
@@ -121,7 +121,7 @@ Contact notifications use the Olive email template with both HTML and plain-text
 1. **Via Admin Panel**: Go to `/admin`, edit sections, save changes
 2. **Via Git**: Edit JSON files in `data/` folder and push — auto-deploys
 
-Featured work uses the ordered `featuredProjectIds` in `data/site.json`. All remaining projects appear in the expandable archive. Project presentation fields, screenshots, and video paths are documented in the [content guide](docs/portfolio-architecture.md#content-and-media).
+Projects with a `room` entry in `data/projects.json` stand in the 3D room, the others are listed below it. The [content guide](docs/portfolio-architecture.md#add-a-project-to-the-room) explains the fields, clips and labels.
 
 ## Troubleshooting
 

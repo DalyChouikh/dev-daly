@@ -2,14 +2,8 @@ import { describe, expect, test } from "bun:test";
 import projects from "@/data/projects.json";
 import profile from "@/data/profile.json";
 import site from "@/data/site.json";
-import {
-  getPortfolioSectionOrder,
-  normalizeContentText,
-  partitionProjects,
-  PUBLIC_SECTION_IDS,
-  sortExperience,
-} from "@/lib/portfolio";
-import { AdminSaveRequestSchema, DraftProjectSchema, ProfileSchema, ProjectSchema, SiteConfigSchema } from "@/lib/types";
+import { formatDateRange, getOtherProjects, getRoomProjects, listInWords, normalizeContentText, sortExperience } from "@/lib/portfolio";
+import { AdminSaveRequestSchema, DraftProjectSchema, ProfileSchema, ProjectSchema, RoomDisplaySchema, SiteConfigSchema } from "@/lib/types";
 import type { Experience, Project } from "@/lib/types";
 
 const legacyProject = DraftProjectSchema.parse(projects[0]);
@@ -37,36 +31,39 @@ function role(id: string, dateRange: string): Experience {
   return { id, dateRange, company: id, companyUrl: "", title: "Engineer", location: "Sousse", bullets: [] };
 }
 
-describe("featured work and project archive", () => {
-  test("uses configured order, ignores repeated or missing IDs, and preserves every other project", () => {
-    const entries = Object.freeze([
-      project("older", "2024"),
-      project("flagged", "2025", true),
-      project("within", "2025"),
-      project("newer", "2026"),
-      project("tapnshow", "2026"),
-      project("same-year", "2025"),
-    ]);
-    const result = partitionProjects(entries, ["tapnshow", "missing", "within", "tapnshow"]);
-
-    expect(result.featured.map(({ id }) => id)).toEqual(["tapnshow", "within"]);
-    expect(result.archive.map(({ id }) => id)).toEqual(["newer", "flagged", "same-year", "older"]);
-    expect(entries.map(({ id }) => id)).toEqual(["older", "flagged", "within", "newer", "tapnshow", "same-year"]);
+describe("projects in the room and outside it", () => {
+  const room = RoomDisplaySchema.parse({
+    object: "easel",
+    spot: "shelf-left-1",
+    colour: "#ffb8a3",
+    summary: "One whiteboard on two computers.",
+    madeWith: ["Java"],
+    labels: { left: "Your computer" },
+    clips: [{ src: "/media/room/drawly.mp4", poster: "/media/room/drawly.jpg", alt: "Two windows", width: 16, height: 9 }],
   });
 
-  test("uses optional featured flags only when configuration is empty", () => {
-    const entries = [project("archive", "2026"), project("second", "2025", true), project("first", "2026", true)];
-    expect(partitionProjects(entries, []).featured.map(({ id }) => id)).toEqual(["second", "first"]);
-    expect(partitionProjects(entries, ["missing"]).featured).toEqual([]);
-    expect(partitionProjects(entries, ["missing"]).archive).toHaveLength(entries.length);
+  test("keeps the published order, uses the display name and leaves the other projects for the list", () => {
+    const entries = [
+      { ...project("plain-old", "2023"), room: undefined },
+      { ...project("easel", "2025"), displayTitle: "Drawly", room },
+      { ...project("plain-new", "2026"), room: undefined },
+    ];
+    expect(getRoomProjects(entries).map(({ id, name }) => [id, name])).toEqual([["easel", "Drawly"]]);
+    expect(getOtherProjects(entries).map(({ id }) => id)).toEqual(["plain-new", "plain-old"]);
   });
 
-  test("keeps unselected duplicate entries and stable undated archive entries", () => {
-    const duplicate = project("selected", "2024");
-    const entries = [project("undated-a", ""), project("selected", "2026"), duplicate, project("undated-b", "TBD")];
-    const result = partitionProjects(entries, ["selected"]);
-    expect(result.featured).toEqual([entries[1]]);
-    expect(result.archive).toEqual([duplicate, entries[0], entries[3]]);
+  test("refuses two projects in the same place", () => {
+    expect(() => getRoomProjects([{ ...project("a", "2025"), room }, { ...project("b", "2025"), room }])).toThrow('b and a are both placed on "shelf-left-1"');
+  });
+
+  test("rejects labels for parts the object does not have, and unknown objects", () => {
+    expect(RoomDisplaySchema.safeParse({ ...room, labels: { antenna: "Nope" } }).success).toBe(false);
+    expect(RoomDisplaySchema.safeParse({ ...room, object: "spaceship" }).success).toBe(false);
+  });
+
+  test("survives publishing through the admin schema", () => {
+    const entry = { ...legacyProject, room };
+    expect(AdminSaveRequestSchema.parse({ section: "projects", data: [entry] }).data).toEqual([entry]);
   });
 });
 
@@ -102,16 +99,12 @@ describe("career ordering", () => {
   });
 });
 
-describe("public section order", () => {
-  test("supports the approved order when no configuration is present", () => {
-    expect(getPortfolioSectionOrder([])).toEqual(["hero", "work", "experience", "skills", "education", "projects", "about", "contact"]);
-    expect(getPortfolioSectionOrder([])).toEqual([...PUBLIC_SECTION_IDS]);
-  });
-
-  test("keeps supported configured sections once and appends missing required sections", () => {
-    const configured = Object.freeze(["projects", "leadership", "work", "projects", "languages", "certifications", "made-up"]);
-    expect(getPortfolioSectionOrder(configured)).toEqual(["projects", "work", "hero", "experience", "skills", "education", "about", "contact"]);
-    expect(configured).toHaveLength(7);
+describe("plain wording", () => {
+  test("writes lists and date ranges the way people say them", () => {
+    expect(listInWords(["Go", "React", "PostgreSQL"])).toBe("Go, React and PostgreSQL");
+    expect(listInWords(["Go"])).toBe("Go");
+    expect(formatDateRange("Sept 2024 — Present")).toBe("Sept 2024 to now");
+    expect(formatDateRange("July 2026 – Aug 2026")).toBe("July 2026 to Aug 2026");
   });
 });
 
