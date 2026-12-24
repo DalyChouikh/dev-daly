@@ -2,18 +2,16 @@ import { type CDPSession, expect, type Page, test } from "@playwright/test";
 import projectData from "../data/projects.json";
 import { ProjectsSchema } from "../lib/content";
 import { getRoomProjects } from "../lib/portfolio";
-import { ROOM_SPOTS } from "../lib/world/catalogue";
-import { DESK_STOPS, deskPartAt, momentAtDesk, STORY_SCENE_IDS } from "../lib/world/timeline";
+import { type DeskPart, partOf } from "../lib/world/desk";
+import { STORY_SCENE_IDS } from "../lib/world/timeline";
 
 const SCREEN = { width: 390, height: 745 };
 test.use({ viewport: SCREEN, hasTouch: true, isMobile: true });
 
-/** The stops of the desk come after one stop for each scene of the story. */
-const DESK_LEFT = STORY_SCENE_IDS.length - 1;
-const DESK_MIDDLE = DESK_LEFT + 1;
-const DESK_RIGHT = DESK_LEFT + 2;
+/** Every scene of the story has one stop, and the desk is the last one. */
+const DESK = STORY_SCENE_IDS.length - 1;
 const projects = getRoomProjects(ProjectsSchema.parse(projectData));
-const PARTS = DESK_STOPS.map((stop) => projects.filter(({ room }) => momentAtDesk(ROOM_SPOTS[room.spot].position[0]) === stop).map(({ name }) => name));
+const namesOn = (part: DeskPart) => projects.filter(({ room }) => partOf(room.spot) === part).map(({ name }) => name);
 
 interface Swipe {
   from: { x: number; y: number };
@@ -60,11 +58,10 @@ async function openAt(page: Page, stop: number): Promise<CDPSession> {
 test("every swipe ends on the next finished scene, and then the page scrolls freely", async ({ page }) => {
   test.slow();
   const finger = await openAt(page, 0);
-  for (let stop = 1; stop <= DESK_RIGHT; stop++) {
+  for (let stop = 1; stop <= DESK; stop++) {
     await swipe(page, finger, { from: MIDDLE, by: UP });
     await expect.poll(() => stopNow(page)).toBe(stop);
-    const scene = STORY_SCENE_IDS[Math.min(stop, STORY_SCENE_IDS.length - 1)];
-    await expect(page.locator(`.caption[data-scene="${scene}"]`)).toHaveCSS("opacity", "1");
+    await expect(page.locator(`.caption[data-scene="${STORY_SCENE_IDS[stop]}"]`)).toHaveCSS("opacity", "1");
   }
   const facts = page.locator(".after-story");
   /** How far the facts have been scrolled. */
@@ -87,52 +84,118 @@ test("a slow finger reaches the next scene, or falls back to the last one", asyn
   await expect.poll(() => stopNow(page)).toBe(3);
 });
 
-test("the desk shows every project in three parts, and a finger can pull it sideways", async ({ page }) => {
-  const finger = await openAt(page, DESK_LEFT);
-  const desk = { x: MIDDLE.x, y: SCREEN.height * 0.4 };
-  const readNames = async (part: number) => {
-    await expect.poll(() => stopNow(page)).toBe(DESK_LEFT + part);
-    await expect(page.locator(".world")).toHaveAttribute("data-desk", deskPartAt(DESK_STOPS[part]));
-    for (const name of PARTS[part]) {
-      const tag = page.locator(".world-tag").filter({ hasText: name });
-      await expect(tag).toBeInViewport({ ratio: 0.99 });
-      await expect(tag).toHaveCSS("opacity", "1");
-    }
-    const more = PARTS.slice(part + 1).flat().length;
-    await expect(page.locator(".caption-hint p:visible")).toHaveText(more > 0 ? `Swipe for ${more} more.` : "Scroll for more.");
-  };
-  await readNames(0);
-  await swipe(page, finger, { from: { ...desk, x: 280 }, by: { x: -140 } });
-  await readNames(1);
-  await swipe(page, finger, { from: { ...desk, x: 280 }, by: { x: -140 } });
-  await readNames(2);
-  await swipe(page, finger, { from: { ...desk, x: 120 }, by: { x: 140 } });
-  await readNames(1);
+const world = (page: Page) => page.locator(".world");
+const nameTag = (page: Page, name: string) => page.locator(".world-tag").filter({ hasText: name });
+/** A place on the desk without any name on it. */
+const ON_THE_DESK = { x: MIDDLE.x, y: SCREEN.height * 0.4 };
+const LEFT = { x: -140 };
+const RIGHT = { x: 140 };
 
-  // A finger that hardly moves stays where it is.
-  await swipe(page, finger, { from: { ...desk, x: 200 }, by: { x: -20 } });
-  await page.waitForTimeout(400);
-  expect(await stopNow(page)).toBe(DESK_MIDDLE);
+async function expectPart(page: Page, part: DeskPart): Promise<void> {
+  await expect(world(page)).toHaveAttribute("data-desk", part);
+  for (const name of namesOn(part)) {
+    await expect(nameTag(page, name)).toBeInViewport({ ratio: 0.99 });
+    await expect(nameTag(page, name)).toHaveCSS("opacity", "1");
+  }
+  expect(await stopNow(page)).toBe(DESK);
+}
+
+test("swiping left and right walks along the desk, without moving the page", async ({ page }) => {
+  const finger = await openAt(page, DESK);
+  await expect(page.getByText("Swipe left or right")).toBeVisible();
+  await expectPart(page, "middle");
+  await swipe(page, finger, { from: ON_THE_DESK, by: LEFT });
+  await expectPart(page, "right");
+  await swipe(page, finger, { from: ON_THE_DESK, by: LEFT });
+  await expectPart(page, "right");
+  await swipe(page, finger, { from: ON_THE_DESK, by: RIGHT });
+  await expectPart(page, "middle");
+  await swipe(page, finger, { from: ON_THE_DESK, by: RIGHT });
+  await expectPart(page, "left");
+});
+
+test("a short flick is enough, but a finger that hesitates is not", async ({ page }) => {
+  const finger = await openAt(page, DESK);
+  await swipe(page, finger, { from: ON_THE_DESK, by: { x: -36 }, time: 70 });
+  await expectPart(page, "right");
+  await swipe(page, finger, { from: ON_THE_DESK, by: { x: 36 }, time: 300, rest: 300 });
+  await page.waitForTimeout(300);
+  await expectPart(page, "right");
+});
+
+test("a swipe that starts on a name walks on, and only a tap opens the project", async ({ page }) => {
+  const finger = await openAt(page, DESK);
+  const box = await nameTag(page, "Yeddin").boundingBox();
+  if (!box) throw new Error("Yeddin has no name on the desk");
+  await swipe(page, finger, { from: { x: box.x + box.width / 2, y: box.y + box.height / 2 }, by: LEFT });
+  await expectPart(page, "right");
+  await expect(world(page)).toHaveAttribute("data-open", "false");
+  await nameTag(page, "QRgen").tap();
+  await expect(world(page)).toHaveAttribute("data-open", "true");
+});
+
+for (const part of ["left", "middle", "right"] as const) {
+  test(`from the ${part} part, up and down leave the desk`, async ({ page }) => {
+    const finger = await openAt(page, DESK);
+    if (part !== "middle") await swipe(page, finger, { from: ON_THE_DESK, by: part === "left" ? RIGHT : LEFT });
+    await expectPart(page, part);
+    // People rarely swipe perfectly straight.
+    await swipe(page, finger, { from: MIDDLE, by: { x: -60, y: -200 } });
+    await expect.poll(() => page.locator(".after-story").evaluate((facts) => Math.round(Math.abs(facts.getBoundingClientRect().top)))).toBeLessThanOrEqual(2);
+    await swipe(page, finger, { from: { x: MIDDLE.x, y: 200 }, by: { y: 200 } });
+    await expect.poll(() => stopNow(page)).toBe(DESK);
+    // The desk waits where the visitor left it.
+    await expectPart(page, part);
+    await swipe(page, finger, { from: { x: MIDDLE.x, y: 200 }, by: { x: 50, y: 200 } });
+    await expect.poll(() => stopNow(page)).toBe(DESK - 1);
+  });
+}
+
+test("the arrows walk along the desk with a mouse, and so does pulling", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 560, height: 800 }, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await openAt(page, DESK);
+  await page.getByRole("button", { name: "Further left on the desk" }).click();
+  await expectPart(page, "left");
+  await expect(page.getByRole("button", { name: "Further left on the desk" })).toBeHidden();
+  await page.getByRole("button", { name: "Further right on the desk" }).click();
+  await expectPart(page, "middle");
+  await page.mouse.move(400, 330);
+  await page.mouse.down();
+  await page.mouse.move(180, 330, { steps: 6 });
+  await page.mouse.up();
+  await expectPart(page, "right");
+  await expect(world(page)).toHaveAttribute("data-open", "false");
+  await context.close();
 });
 
 test("an open project closes when a finger moves on from its picture, but not when it reads the details", async ({ page }) => {
-  const finger = await openAt(page, DESK_RIGHT);
-  const world = page.locator(".world");
-  await page.locator(".world-tag").filter({ hasText: "QRgen" }).tap();
-  await expect(world).toHaveAttribute("data-open", "true");
+  const finger = await openAt(page, DESK);
+  await swipe(page, finger, { from: ON_THE_DESK, by: LEFT });
+  await expectPart(page, "right");
+  await nameTag(page, "QRgen").tap();
+  await expect(world(page)).toHaveAttribute("data-open", "true");
   await swipe(page, finger, { from: { x: MIDDLE.x, y: SCREEN.height * 0.85 }, by: UP });
   await expect.poll(() => page.locator(".panel").evaluate((panel) => panel.scrollTop)).toBeGreaterThan(50);
-  expect(await stopNow(page)).toBe(DESK_RIGHT);
-  await expect(world).toHaveAttribute("data-open", "true");
+  expect(await stopNow(page)).toBe(DESK);
+  await expect(world(page)).toHaveAttribute("data-open", "true");
 
   await swipe(page, finger, { from: { x: MIDDLE.x, y: 120 }, by: { y: 160 } });
-  await expect(world).toHaveAttribute("data-open", "false");
-  await expect.poll(() => stopNow(page)).toBe(DESK_MIDDLE);
+  await expect(world(page)).toHaveAttribute("data-open", "false");
+  await expect.poll(() => stopNow(page)).toBe(DESK - 1);
 });
 
-test("a phone on its side has one stop for the whole desk", async ({ page }) => {
+test("closing a project shows the part of the desk where it stands", async ({ page }) => {
+  await openAt(page, DESK);
+  await nameTag(page, "Yeddin").tap();
+  await page.getByRole("button", { name: "Open the next one" }).tap();
+  await page.getByRole("button", { name: "Close", exact: true }).tap();
+  await expect(world(page)).toHaveAttribute("data-open", "false");
+  await expectPart(page, "right");
+});
+
+test("a phone on its side shows the whole desk at once", async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
-  await openAt(page, DESK_LEFT);
-  await expect(page.locator(".world-stop:visible")).toHaveCount(DESK_LEFT + 1);
-  for (const { name } of projects) await expect(page.locator(".world-tag").filter({ hasText: name })).toBeInViewport({ ratio: 0.99 });
+  await openAt(page, DESK);
+  for (const { name } of projects) await expect(nameTag(page, name)).toBeInViewport({ ratio: 0.99 });
 });

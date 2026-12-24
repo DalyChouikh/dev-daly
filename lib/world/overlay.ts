@@ -1,9 +1,10 @@
 /** Moves the HTML that lies over the picture: the words of the story, the name tags and the labels. */
 import * as THREE from "three";
-import { labelLine, layoutLabels, type View } from "./labels";
+import type { DeskPart } from "./desk";
+import { hangNames, labelLine, layoutLabels, type View } from "./labels";
 import type { LabelAnchor } from "./objects";
 import type { TagPosition } from "./showcase";
-import { BACKDROPS, between, captionState, deskPartAt, STORY_SCENE_IDS, type StorySceneId } from "./timeline";
+import { BACKDROPS, between, captionState, STORY_SCENE_IDS, type StorySceneId } from "./timeline";
 
 /** The elements the page hands over. React renders them, the overlay only moves them. */
 export interface OverlayElements {
@@ -26,7 +27,7 @@ export interface OpenLabels {
 export interface Overlay {
   /** Where the text under the big word begins, needed to place the remote on phones. */
   introTop: () => number;
-  updateStory: (now: number) => void;
+  updateStory: (now: number, part: DeskPart) => void;
   updateTags: (tags: readonly TagPosition[], view: View) => void;
   updateLabels: (view: View, open: OpenLabels | null) => void;
 }
@@ -44,13 +45,15 @@ function backdropAt(now: number, into: THREE.Color): THREE.Color {
 
 export function createOverlay({ root, stage, word, captions, tags, labels, lines }: OverlayElements): Overlay {
   const colour = new THREE.Color();
+  /** How much lower some names hang than usual, so they do not cover their neighbours. */
+  let lowered: ReadonlyMap<string, number> = new Map();
   return {
     introTop: () => captions.get("intro")?.offsetTop ?? 0,
 
-    updateStory(now) {
+    updateStory(now, part) {
       stage.style.backgroundColor = `#${backdropAt(now, colour).getHexString()}`;
       root.dataset.night = String(now > 5.65 && now < 10.55);
-      root.dataset.desk = deskPartAt(now);
+      root.dataset.desk = part;
       word.style.transform = `translateY(${-between(now, 0.5, 1.5) * 110}%)`;
       word.style.visibility = now > 1.5 ? "hidden" : "visible";
       STORY_SCENE_IDS.forEach((id) => {
@@ -64,10 +67,15 @@ export function createOverlay({ root, stage, word, captions, tags, labels, lines
     },
 
     updateTags(positions, { width, portrait }) {
+      const names = positions.flatMap(({ id, x, y }) => {
+        const tag = tags.get(id);
+        return tag ? [{ id, x, y, width: tag.offsetWidth, height: tag.offsetHeight }] : [];
+      });
+      lowered = hangNames(names, lowered);
       positions.forEach(({ id, x, y, visible, highlighted }) => {
         const tag = tags.get(id);
         if (!tag) return;
-        tag.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        tag.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${(y + (lowered.get(id) ?? 0)).toFixed(1)}px)`;
         // Portrait screens cut the desk off at both sides. A name appears when all of it can be read.
         const cutOff = portrait && Math.abs(x - width / 2) + tag.offsetWidth / 2 > width / 2;
         tag.style.opacity = visible && !cutOff ? "1" : "0";

@@ -57,6 +57,42 @@ export function layoutLabels({ width, height, portrait }: View, requests: readon
   return placed;
 }
 
+/** A name on the desk: where its middle is, and its size. */
+export interface NameBox {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Names may come this close to each other. A lowered one only goes back up when there is clearly room again, so nothing flickers. */
+const NAME_GAP = { usual: 1, lowered: 9 };
+
+/**
+ * Finds the names that would cover a neighbour in a narrow window, and how many pixels lower they have to hang.
+ * From left to right, the first one keeps its place.
+ */
+export function hangNames(names: readonly NameBox[], before: ReadonlyMap<string, number>): Map<string, number> {
+  const lowered = new Map<string, number>();
+  const placed: NameBox[] = [];
+  for (const name of names.toSorted((a, b) => a.x - b.x)) {
+    const gap = before.has(name.id) ? NAME_GAP.lowered : NAME_GAP.usual;
+    const box = { ...name };
+    // Each round moves it below one neighbour, so there are never more rounds than neighbours.
+    for (let round = 0; round < placed.length; round++) {
+      const covered = placed.find(
+        (other) => Math.abs(other.x - box.x) < (other.width + box.width) / 2 + gap && Math.abs(other.y - box.y) < (other.height + box.height) / 2 + NAME_GAP.usual,
+      );
+      if (!covered) break;
+      box.y = covered.y + (covered.height + box.height) / 2 + NAME_GAP.usual + 1;
+    }
+    if (box.y !== name.y) lowered.set(name.id, box.y - name.y);
+    placed.push(box);
+  }
+  return lowered;
+}
+
 /** SVG path of a pen line from a label to a point, ending in a small ring. */
 export function labelLine(box: LabelBox, target: { x: number; y: number }): string {
   const x = clamp(target.x, box.x + 12, box.x + box.width - 12);

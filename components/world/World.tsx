@@ -7,9 +7,9 @@ import { type Profile, RESUME_URL, type RoomProject, type Story } from "@/lib/co
 import { wantsLessMotion } from "@/lib/motion";
 import { signatureOf } from "@/lib/portfolio";
 import type { World as WorldEngine } from "@/lib/world";
-import { ROOM_SPOTS } from "@/lib/world/catalogue";
+import { DESK_PARTS, partOf } from "@/lib/world/desk";
 import { topOfMoment } from "@/lib/world/scrolling";
-import { DESK_STOPS, deskPartAt, momentAtDesk, PROJECTS_AT, STORY_SCENE_IDS, type StorySceneId, stopsFor } from "@/lib/world/timeline";
+import { PROJECTS_AT, STOPS, STORY_SCENE_IDS, type StorySceneId } from "@/lib/world/timeline";
 
 const NAV_ITEMS = [
   { id: "story", label: "My story" },
@@ -25,8 +25,6 @@ const STORY_STOPS = new Map([
 /** Longer jumps fade out and in instead of racing through every scene. */
 const LONGEST_SCROLL = 3;
 const CURTAIN_MS = 260;
-/** Phones have the most stops. Where fewer are needed, the styles leave the last one out. */
-const STOPS = stopsFor(true);
 
 type Status = "loading" | "ready" | "unavailable";
 
@@ -49,25 +47,35 @@ const sceneryOf = (story: Story, projects: readonly RoomProject[]) => ({
   projects: projects.map(({ id, room: { object, spot, colour } }) => ({ id, object, spot, colour })),
 });
 
-/** Phones see one part of the desk at a time. This says how many projects are still to come. */
-function DeskHint({ projects }: { projects: readonly RoomProject[] }) {
-  const moments = projects.map(({ room }) => momentAtDesk(ROOM_SPOTS[room.spot].position[0]));
+interface DeskHintProps {
+  onStep: (direction: -1 | 1) => void;
+}
+
+/** Phones see one part of the desk at a time. This says so, and has arrows for everyone who does not swipe. */
+function DeskHint({ onStep }: DeskHintProps) {
   return (
     <div className="caption-hint">
-      {DESK_STOPS.map((stop) => {
-        const more = moments.filter((moment) => moment > stop).length;
-        return (
-          <p key={stop} data-part={deskPartAt(stop)}>
-            {more > 0 ? `Swipe for ${more} more.` : "Scroll for more."}
-          </p>
-        );
-      })}
-      <span className="desk-parts" aria-hidden="true">
-        {DESK_STOPS.map((stop) => (
-          <i key={stop} data-part={deskPartAt(stop)} />
+      <p>Swipe left or right to see them all.</p>
+      <div className="desk-steps">
+        <button type="button" data-end="left" aria-label="Further left on the desk" onClick={() => onStep(-1)}>
+          <Arrow d="M9.5 2.5 4 8l5.5 5.5" />
+        </button>
+        {DESK_PARTS.map((part) => (
+          <i key={part} data-part={part} aria-hidden="true" />
         ))}
-      </span>
+        <button type="button" data-end="right" aria-label="Further right on the desk" onClick={() => onStep(1)}>
+          <Arrow d="M6.5 2.5 12 8l-5.5 5.5" />
+        </button>
+      </div>
     </div>
+  );
+}
+
+function Arrow({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d={d} />
+    </svg>
   );
 }
 
@@ -132,7 +140,6 @@ export function World({ story, projects, profile, children }: WorldProps) {
         displayFont,
         reducedMotion: wantsLessMotion(),
         onPick: show,
-        onWalk: (moment) => window.scrollTo({ top: topOfMoment(root, moment), behavior: "instant" }),
       });
       if (abandoned) {
         world.dispose();
@@ -168,12 +175,12 @@ export function World({ story, projects, profile, children }: WorldProps) {
 
   const pageTopOf = (moment: number) => topOfMoment(need(track.current), moment);
 
-  /** Phones only show part of the desk, so focusing a name tag that is out of sight scrolls to it. */
-  function reveal(tag: HTMLElement, { room }: RoomProject) {
+  /** Phones only show part of the desk, so focusing a name tag that is out of sight walks to it. */
+  function reveal(tag: HTMLElement, project: RoomProject) {
     const { left, width } = tag.getBoundingClientRect();
     const middle = left + width / 2;
     if (middle > 0 && middle < window.innerWidth) return;
-    window.scrollTo({ top: pageTopOf(momentAtDesk(ROOM_SPOTS[room.spot].position[0])), behavior: wantsLessMotion() ? "instant" : "smooth" });
+    engine.current?.showPart(partOf(project.room.spot));
   }
 
   function travel(event: MouseEvent<HTMLAnchorElement>, id: string) {
@@ -236,7 +243,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
               {title ? <p className="caption-title">{title}</p> : null}
               {text ? <p className="caption-text">{text}</p> : null}
               {id === "intro" ? <p className="caption-signature">{signature}</p> : null}
-              {id === "room" ? <DeskHint projects={projects} /> : null}
+              {id === "room" ? <DeskHint onStep={(direction) => engine.current?.stepAside(direction)} /> : null}
             </div>
           );
         })}

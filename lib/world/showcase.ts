@@ -1,10 +1,11 @@
 /** The project objects in the room: placing them, picking them, and opening one at a time. */
 import * as THREE from "three";
 import { isInDrawer, ROOM_SPOTS, type RoomObjectId, type RoomSpotId, type Spot } from "./catalogue";
+import { DESK_WALK } from "./desk";
 import { boundsOf, createOpening, INK, type Opening } from "./kit";
 import type { View } from "./labels";
 import { OBJECT_BUILDERS, type RoomObject } from "./objects";
-import { between, clamp, DESK_WALK, drawerAt, easeInOut, easeOutBack, follow, mix, ROOM_OPENS_AT } from "./timeline";
+import { between, clamp, drawerAt, easeInOut, easeOutBack, follow, mix, ROOM_OPENS_AT } from "./timeline";
 
 /** What the 3D room needs to know about a project. */
 export interface ShowcaseProject {
@@ -148,8 +149,8 @@ export function createShowcase(projects: readonly ShowcaseProject[]): Showcase {
   /** The ones that fall do so one after the other, from left to right. */
   const falling = exhibits.filter(({ inDrawer }) => !inDrawer);
   /** They start after the last stop of the story, so no swipe ends with one in the air. */
-  const arrivalOf = (exhibit: Exhibit, now: number, portrait: boolean) => {
-    if (exhibit.inDrawer) return drawerAt(now, portrait).risen;
+  const arrivalOf = (exhibit: Exhibit, now: number) => {
+    if (exhibit.inDrawer) return drawerAt(now).risen;
     const turn = falling.indexOf(exhibit) * 0.04;
     return between(now, 10.85 + turn, 11.2 + turn);
   };
@@ -159,7 +160,7 @@ export function createShowcase(projects: readonly ShowcaseProject[]): Showcase {
     const { now, time, delta, view, camera, tilt, reducedMotion } = frame;
     const { holder, home, turn, inDrawer, openCentre, openSize, openReach } = exhibit;
     const isOpen = exhibit.project.id === showcase.openId;
-    const arrival = arrivalOf(exhibit, now, view.portrait);
+    const arrival = arrivalOf(exhibit, now);
     // "Open the next one" can reach an object before it has landed.
     holder.visible = arrival > 0 || isOpen;
     exhibit.openness += ((isOpen ? 1 : 0) - exhibit.openness) * (reducedMotion ? 1 : follow(isOpen ? 3.4 : 6, delta));
@@ -255,7 +256,7 @@ export function createShowcase(projects: readonly ShowcaseProject[]): Showcase {
         return {
           id: project.id,
           ...toScreen(point, view),
-          visible: arrivalOf(exhibit, now, view.portrait) >= 1 && focus < 0.4 && now > ROOM_OPENS_AT,
+          visible: arrivalOf(exhibit, now) >= 1 && focus < 0.4 && now > ROOM_OPENS_AT,
           highlighted: showcase.hoverId === project.id,
         };
       });

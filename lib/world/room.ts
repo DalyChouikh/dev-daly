@@ -152,7 +152,7 @@ function createShelf(x: number, width: number): THREE.Group {
 export interface Room {
   root: THREE.Group;
   /** Builds the room as the story reaches it, and turns night into day. */
-  update: (now: number, portrait: boolean) => void;
+  update: (now: number) => void;
 }
 
 /** How far the night has turned into day, from 0 to 1. */
@@ -177,7 +177,8 @@ export function createRoom(opensDrawer: boolean): Room {
   const drawer = createDrawer(0, opensDrawer);
   const desk = createDesk([createDrawer(-4.6, false), drawer, createDrawer(4.6, false)]);
   const shelves = [createShelf(-4.7, 3), createShelf(4.4, 4.5)];
-  const floor = part(box(70, 0.2, 14), "#b9452f", { position: [0, -4.6, 3], outline: false });
+  // It reaches far under the camera, which steps back a long way in narrow windows.
+  const floor = part(box(70, 0.2, 34), "#b9452f", { position: [0, -4.6, 13], outline: false });
   const root = group([backWall, window, desk, ...shelves, floor]);
 
   const dayColour = new THREE.Color();
@@ -193,12 +194,12 @@ export function createRoom(opensDrawer: boolean): Room {
 
   return {
     root,
-    update(now, portrait) {
+    update(now) {
       root.visible = now > 5.3;
       if (!root.visible) return;
       backWall.position.y = (1 - easeInOut(between(now, 5.35, 6))) * -16;
       desk.position.y = (1 - easeInOut(between(now, 5.4, 6.05))) * -9;
-      if (opensDrawer) drawer.position.z = DRAWER.front + drawerAt(now, portrait).pulled * DRAWER.reach;
+      if (opensDrawer) drawer.position.z = DRAWER.front + drawerAt(now).pulled * DRAWER.reach;
       floor.visible = now > 5.6;
       window.scale.setScalar(Math.max(0.001, easeOutBack(between(now, 5.75, 6.15))));
       shelves.forEach((shelf, i) => {
