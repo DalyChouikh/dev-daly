@@ -28,6 +28,7 @@ The 3D code is a separate download that starts after the page is readable. If th
 | `objects/` | One file per project object. |
 | `story/` | The remote, the phone, the desktop, the monitor, the town and the two characters. |
 | `room.ts` | Desk, wall, shelves, window. |
+| `desk.ts`, `pulling.ts` | Walking along the desk on portrait screens, and the finger that pulls it. |
 | `showcase.ts` | Places, picks and opens the project objects. |
 | `labels.ts`, `overlay.ts` | Where the HTML goes on top of the picture. |
 | `quality.ts` | Lowers the sharpness when a device cannot keep up. |
@@ -36,9 +37,10 @@ The 3D code is a separate download that starts after the page is readable. If th
 
 With a mouse, the scroll position is the moment of the story: one screen of scrolling is one unit in `lib/world/timeline.ts`.
 
-Phones, tablets and other narrow screens move from stop to stop instead. A stop is a moment when a scene is finished and its words can be read (`stopsFor`). All stops are equally far apart, and on touch screens every swipe ends at one of them, with scroll snapping from `app/portfolio.css`. Below the story the page scrolls freely.
+Phones, tablets and other narrow screens move from stop to stop instead. A stop is a moment when a scene is finished and its words can be read (`STOPS` in `timeline.ts`). All stops are equally far apart, and on touch screens every swipe ends at one of them, with scroll snapping from `app/portfolio.css`. Below the story the page scrolls freely.
 
-- Portrait screens see the desk in three parts: left, middle and right (`DESK_STOPS`). A finger can also pull it sideways (`onPull` in `lib/world/index.ts`).
+- The desk is the last stop. Portrait screens see it in three parts, side by side, and start in the middle, where the camera comes out of the computer. Swiping left and right walks along it (`desk.ts`), and so do the two arrows under it and pulling with a mouse. Up and down always belong to the page: from every part, up goes on to the facts and down goes back to the story.
+- The page's scroll position knows nothing about the parts. `pulling.ts` reads the finger, and the stage's `touch-action` tells the browser to keep only up and down for itself.
 - `lib/world/scrolling.ts` translates between moments and scroll positions. Nothing else should calculate them.
 - The number of steps stands in the styles and in the timeline. A test keeps them the same.
 - After a swipe the picture follows at its own pace (`PACE`), so a scene is seen even when the page jumps.

@@ -4,16 +4,18 @@
  */
 import * as THREE from "three";
 import { isInDrawer } from "./catalogue";
+import { createDeskWalk, DESK_WALK, type DeskPart, PART_WIDTH, partOf } from "./desk";
 import { setDisplayFont, setPen } from "./kit";
 import { PORTRAIT, type View } from "./labels";
 import { createOverlay, type OverlayElements } from "./overlay";
+import { listenForPulls } from "./pulling";
 import { createQualityGovernor } from "./quality";
 import { createRoom, daylight } from "./room";
 import { createMomentReader, hasStops } from "./scrolling";
 import { createShowcase, type ShowcaseProject } from "./showcase";
 import { createMonitor, SCREEN } from "./story/monitor";
 import { createStoryProps, fitHero, type HeroFit } from "./story/props";
-import { between, clamp, DESK_LEFT_AT, DESK_WALK, easeInOut, easeOutBack, follow, mix, nextAtDesk, ROOM_OPENS_AT, STORY_SCENES, TIMELINE_END } from "./timeline";
+import { between, clamp, easeInOut, easeOutBack, follow, mix, ROOM_OPENS_AT, STORY_SCENES, TIMELINE_END } from "./timeline";
 
 export interface WorldOptions extends OverlayElements {
   canvas: HTMLCanvasElement;
@@ -24,13 +26,15 @@ export interface WorldOptions extends OverlayElements {
   reducedMotion: boolean;
   /** Called when a visitor clicks an object, or the empty room next to an open one. */
   onPick: (id: string | null) => void;
-  /** Called when a finger has pulled the desk sideways, with the moment that shows the next part. */
-  onWalk: (moment: number) => void;
 }
 
 export interface World {
   /** Opens a project's object, or closes the open one. */
   open: (id: string | null) => void;
+  /** Portrait screens show one part of the desk at a time. This walks to another one. */
+  showPart: (part: DeskPart) => void;
+  /** Walks one part to the left (-1) or to the right (1). */
+  stepAside: (direction: -1 | 1) => void;
   /** Skips the easing after a jump, so the new place appears at once. */
   jumpTo: (now: number) => void;
   dispose: () => void;
@@ -45,11 +49,7 @@ const WALK_AWAY = 0.35;
 const PACE = 1.25;
 /** Share of the way that is covered per second when a swipe passes several scenes. */
 const CATCH_UP = 1.7;
-/** Pixels a finger has to pull the desk before it goes to the next part. */
-const PULL = 40;
 const FIELD_OF_VIEW = 30;
-/** Width of the objects on the left or the right part of the desk. The camera steps back until they fit on a narrow screen. */
-const HALF_DESK = 5.7;
 const SUN = { night: "#a9b8ff", day: "#fff4de" };
 
 function createLights() {
@@ -81,14 +81,14 @@ function createCameraRig() {
   const screenCentre = new THREE.Vector3(0, SCREEN.height, SCREEN.depth);
   return {
     camera,
-    /** Shows the whole room, walks along the desk on portrait screens, or flies into the monitor. */
-    update(now: number, zoom: number, view: View, tilt: { x: number; y: number }) {
+    /** Shows the whole room, one part of the desk on portrait screens, or flies into the monitor. */
+    update(now: number, zoom: number, view: View, tilt: { x: number; y: number }, deskPosition: number) {
       const halfAngle = Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
-      const wholeDesk = view.portrait ? clamp(HALF_DESK / (2 * halfAngle * camera.aspect), 17.5, 21) : Math.max(14.6, 8.1 / (halfAngle * camera.aspect));
+      const wholeDesk = view.portrait ? clamp(PART_WIDTH / (2 * halfAngle * camera.aspect), 17.5, 21) : Math.max(14.6, 8.1 / (halfAngle * camera.aspect));
       const roomBuilt = easeInOut(between(now, 5.35, 6));
-      // First the monitor alone, then the desk from left to right.
+      // First the monitor alone, then the part of the desk the visitor has chosen.
       const atDesk = view.portrait ? easeInOut(between(now, 10.8, 11.5)) : 0;
-      const walk = (between(now, DESK_LEFT_AT, TIMELINE_END) * 2 - 1) * DESK_WALK * atDesk;
+      const walk = deskPosition * DESK_WALK * atDesk;
       // Tall phones have room above the desk. Looking lower lifts the name tags away from the words.
       const lower = clamp((0.6 - camera.aspect) * 4, 0, 0.4) * atDesk;
       position.set(tilt.x * 0.35 + walk, 1.75 - tilt.y * 0.18 + (view.portrait ? 0.1 : 0), mix(14.6, wholeDesk, roomBuilt));
@@ -149,7 +149,7 @@ async function warmUp(renderer: THREE.WebGLRenderer, scenes: { scene: THREE.Scen
 
 /** Builds the world and starts drawing it. Rejects when the browser has no WebGL. */
 export async function createWorld(options: WorldOptions): Promise<World> {
-  const { canvas, track, stage, reducedMotion, onPick, onWalk } = options;
+  const { canvas, track, stage, reducedMotion, onPick } = options;
   setDisplayFont(options.displayFont);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -163,6 +163,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
   const monitor = createMonitor();
   const props = createStoryProps();
   const showcase = createShowcase(options.projects);
+  const desk = createDeskWalk();
   const cameraRig = createCameraRig();
   const overlay = createOverlay(options);
   const quality = createQualityGovernor();
@@ -178,8 +179,6 @@ export async function createWorld(options: WorldOptions): Promise<World> {
   let momentOfPage = createMomentReader(track);
   let stops = hasStops();
   let now = 0;
-  /** A finger that pulls the desk sideways, and how many moments it has pulled so far. */
-  let pull: { pointer: number; from: number; moments: number } | null = null;
   /** The moment the open project was opened at, once the page stood still. */
   let openedAt: number | null = null;
   const pointer = { x: 0, y: 0 };
@@ -219,12 +218,10 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     hero = fitHero(view, top);
   };
 
-  const goalNow = () => (pull ? clamp(momentOfPage() + pull.moments, DESK_LEFT_AT, TIMELINE_END) : momentOfPage());
-
   /** Brings the picture closer to where the page is. After a swipe the scene still takes its time. */
   const approach = (goal: number, delta: number) => {
     const distance = goal - now;
-    const limit = stops && !pull ? delta * Math.max(PACE, Math.abs(distance) * CATCH_UP) : Number.POSITIVE_INFINITY;
+    const limit = stops ? delta * Math.max(PACE, Math.abs(distance) * CATCH_UP) : Number.POSITIVE_INFINITY;
     now += reducedMotion ? distance : clamp(distance * follow(7, delta), -limit, limit);
     if (Math.abs(goal - now) < 0.0004) now = goal;
   };
@@ -259,7 +256,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
   const draw = (seconds: number, delta: number, shadowsChange: boolean) => {
     resize();
     if (now < STORY_SCENES.intro.to) makeRoomForIntro();
-    const goal = goalNow();
+    const goal = momentOfPage();
     approach(goal, delta);
     closeWhenLeaving(goal);
     tilt.x += (pointer.x - tilt.x) * follow(4.5, delta);
@@ -267,11 +264,12 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     const time = reducedMotion ? 0 : seconds;
     const zoom = easeInOut(between(now, 6.45, 7.05)) * (1 - easeInOut(between(now, 10.2, 10.95)));
 
-    overlay.updateStory(now);
+    desk.update(delta, reducedMotion);
+    overlay.updateStory(now, desk.part);
     props.update({ now, time, view, camera, tilt, hero });
-    room.update(now, view.portrait);
+    room.update(now);
     lights.dim(easeInOut(between(now, 5.35, 6)) * (1 - daylight(now)));
-    cameraRig.update(now, zoom, view, tilt);
+    cameraRig.update(now, zoom, view, tilt, desk.position);
     updateMonitor(time, zoom);
     showcase.updateFocus(delta, reducedMotion);
     cameraRig.shift(showcase.focus, view);
@@ -304,23 +302,6 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     if (showcase.openId ? id !== showcase.openId : id) onPick(showcase.openId ? null : id);
   };
 
-  /** Up and down belongs to the page. Sideways reaches us, because the stage's touch-action leaves it alone. */
-  const onPullStart = (event: PointerEvent) => {
-    if (event.pointerType !== "touch" || !event.isPrimary || !view.portrait || showcase.openId || now < DESK_LEFT_AT - WALK_AWAY) return;
-    pull = { pointer: event.pointerId, from: event.clientX, moments: 0 };
-  };
-  const onPull = (event: PointerEvent) => {
-    if (pull?.pointer !== event.pointerId) return;
-    // The desk stays under the finger: the screen shows this share of the whole walk.
-    pull.moments = ((pull.from - event.clientX) / view.width) * (HALF_DESK / (DESK_WALK * 2)) * (TIMELINE_END - DESK_LEFT_AT);
-  };
-  const onPullEnd = (event: PointerEvent) => {
-    if (pull?.pointer !== event.pointerId) return;
-    const pulled = pull.from - event.clientX;
-    pull = null;
-    if (event.type === "pointerup" && Math.abs(pulled) > PULL) onWalk(nextAtDesk(momentOfPage(), pulled));
-  };
-
   let lastDraw = 0;
   let quietFrames = 0;
   const loop = (milliseconds: number) => {
@@ -330,7 +311,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
       lastDraw = milliseconds;
       return;
     }
-    const scrolling = Math.abs(goalNow() - now) > 0.0005;
+    const scrolling = Math.abs(momentOfPage() - now) > 0.0005 || desk.moving;
     const tilting = Math.abs(pointer.x - tilt.x) + Math.abs(pointer.y - tilt.y) > 0.004;
     const resized = canvas.clientWidth !== view.width || canvas.clientHeight !== view.height;
     quietFrames = scrolling || tilting || resized || sharpnessChanged || staleFrames > 0 || showcase.moving || showcase.busy ? 0 : quietFrames + 1;
@@ -351,19 +332,21 @@ export async function createWorld(options: WorldOptions): Promise<World> {
   draw(0, LONGEST_FRAME, true);
   window.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("click", onClick);
-  stage.addEventListener("pointerdown", onPullStart);
-  stage.addEventListener("pointermove", onPull);
-  stage.addEventListener("pointerup", onPullEnd);
-  stage.addEventListener("pointercancel", onPullEnd);
+  const stopListeningForPulls = listenForPulls(stage, desk, () => view.portrait && !showcase.openId && now > ROOM_OPENS_AT - WALK_AWAY);
   lastDraw = performance.now();
   requestAnimationFrame(loop);
 
   return {
     open(id) {
+      // Closing a project shows the part of the desk where it stands, even if "Open the next one" came from another part.
+      const project = options.projects.find((candidate) => candidate.id === id);
+      if (project) desk.goTo(partOf(project.spot));
       showcase.openId = id;
       showcase.hoverId = null;
       openedAt = null;
     },
+    showPart: desk.goTo,
+    stepAside: desk.step,
     jumpTo(moment) {
       now = clamp(moment, 0, TIMELINE_END);
       staleFrames = 2;
@@ -372,10 +355,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
       disposed = true;
       window.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("click", onClick);
-      stage.removeEventListener("pointerdown", onPullStart);
-      stage.removeEventListener("pointermove", onPull);
-      stage.removeEventListener("pointerup", onPullEnd);
-      stage.removeEventListener("pointercancel", onPullEnd);
+      stopListeningForPulls();
       monitor.target.dispose();
       renderer.dispose();
     },

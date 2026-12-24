@@ -1,14 +1,11 @@
 /** Where the page has to be scrolled to for a moment of the story, and the other way round. */
 import { PORTRAIT } from "./labels";
-import { momentAfter, stepsBefore, stopsFor } from "./timeline";
+import { momentAfter, stepsBefore, STOPS } from "./timeline";
 
 /** Screens that are moved with a finger. app/portfolio.css has the same query. */
 export const TOUCH = "(pointer: coarse)";
 
-const stops = (): readonly number[] | null => {
-  const portrait = window.matchMedia(PORTRAIT).matches;
-  return portrait || window.matchMedia(TOUCH).matches ? stopsFor(portrait) : null;
-};
+const stops = (): readonly number[] | null => (window.matchMedia(`${PORTRAIT}, ${TOUCH}`).matches ? STOPS : null);
 
 /** Whether the story moves from stop to stop here, instead of freely. */
 export const hasStops = (): boolean => stops() !== null;
