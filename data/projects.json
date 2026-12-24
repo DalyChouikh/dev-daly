@@ -31,6 +31,7 @@
           "width": 1440,
           "height": 1080,
           "hasSound": true,
+          "startsWithSound": true,
           "music": {
             "title": "Local Forecast - Elevator",
             "artist": "Kevin MacLeod",
@@ -73,7 +74,8 @@
           "alt": "The Career hub finding, scoring and tracking invented jobs",
           "width": 1080,
           "height": 1080,
-          "hasSound": true
+          "hasSound": true,
+          "startsWithSound": true
         }
       ]
     }
@@ -290,7 +292,8 @@
           "alt": "Inviting a club to a meeting with TapNShow and watching the answers arrive",
           "width": 960,
           "height": 540,
-          "hasSound": true
+          "hasSound": true,
+          "startsWithSound": true
         }
       ]
     }
