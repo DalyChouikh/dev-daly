@@ -134,6 +134,15 @@ test("a swipe that starts on a name walks on, and only a tap opens the project",
   await expect(world(page)).toHaveAttribute("data-open", "true");
 });
 
+test("after a swipe, a keyboard still opens a project", async ({ page }) => {
+  const finger = await openAt(page, DESK);
+  await swipe(page, finger, { from: ON_THE_DESK, by: LEFT });
+  await expectPart(page, "right");
+  await nameTag(page, "QRgen").evaluate((tag: HTMLElement) => tag.focus());
+  await page.keyboard.press("Enter");
+  await expect(world(page)).toHaveAttribute("data-open", "true");
+});
+
 for (const part of ["left", "middle", "right"] as const) {
   test(`from the ${part} part, up and down leave the desk`, async ({ page }) => {
     const finger = await openAt(page, DESK);
