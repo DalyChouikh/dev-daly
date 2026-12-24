@@ -47,6 +47,10 @@ export function listenForPulls(stage: HTMLElement, desk: DeskWalk, canPull: () =
     const { started, from, speed, at } = pull;
     pull = null;
     if (!started) return;
+    // The click belongs to this pull only if it comes right away. A keyboard or a screen reader clicks without a finger.
+    setTimeout(() => {
+      justPulled = false;
+    });
     // The browser takes the finger away when it decides that the page scrolls. Then the desk goes back.
     const cancelled = event.type === "pointercancel";
     desk.release(cancelled ? 0 : (from - event.clientX) / width(), cancelled || event.timeStamp - at > REST ? 0 : speed);
