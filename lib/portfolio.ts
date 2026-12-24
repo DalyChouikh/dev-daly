@@ -14,6 +14,9 @@ export function getListedProjects(projects: readonly Project[]): Project[] {
   return projects.filter(({ place }) => place === "list").toSorted((a, b) => b.year.localeCompare(a.year));
 }
 
+/** What the button to a project's address says. A page with releases on GitHub is where people download it. */
+export const nameOfLiveLink = (url: string): string => (/\/releases(\/latest)?\/?$/.test(url) ? "Download it" : "Open the site");
+
 /** Joins names the way people write them: "Go, React and PostgreSQL". */
 export function listInWords(items: readonly string[]): string {
   return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(items);

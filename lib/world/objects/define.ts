@@ -12,11 +12,18 @@ export interface LabelAnchor {
 
 type LabelId<Id extends RoomObjectId> = (typeof ROOM_OBJECTS)[Id][number];
 
-/** A project's object: its pieces, its label positions and an optional small idle movement. */
-export interface RoomObject {
+/** A small idle movement of an object. */
+export interface IdleMovement {
+  /** `open` is 0 while the object is closed and 1 once it has come apart. */
+  animate?: (time: number, open: number) => void;
+  /** True while it moves so fast that every frame counts. The room draws less often when nothing happens. */
+  isBusy?: (time: number) => boolean;
+}
+
+/** A project's object: its pieces, its label positions and an optional idle movement. */
+export interface RoomObject extends IdleMovement {
   root: THREE.Group;
   anchors: Record<string, LabelAnchor>;
-  animate?: (time: number) => void;
 }
 
 /** Checks that an object has an anchor for every label listed in the catalogue. */
@@ -24,7 +31,8 @@ export function defineObject<Id extends RoomObjectId>(
   _id: Id,
   root: THREE.Group,
   anchors: Record<LabelId<Id>, LabelAnchor>,
-  animate?: (time: number) => void,
+  animate?: IdleMovement["animate"],
+  isBusy?: IdleMovement["isBusy"],
 ): RoomObject {
-  return { root, anchors, animate };
+  return { root, anchors, animate, isBusy };
 }

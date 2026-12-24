@@ -18,7 +18,7 @@ async function openWorld(page: Page): Promise<void> {
 
 async function goToRoom(page: Page): Promise<void> {
   await page.evaluate((moment) => {
-    // Narrow screens move from stop to stop, and the tenth shows the first half of the desk.
+    // Narrow screens move from stop to stop, and the tenth shows the left part of the desk.
     const stop = document.querySelectorAll<HTMLElement>(".world-stop")[9];
     window.scrollTo({ top: stop.offsetParent ? stop.offsetTop : moment * window.innerHeight, behavior: "instant" });
   }, PROJECTS_AT);
@@ -90,6 +90,8 @@ test("a project opens, leads to the next one, and gives the focus back", async (
 });
 
 test("the last project shows its object, even from the first moment of the room", async ({ page }) => {
+  // Opens every project once, which takes long without a graphics card.
+  test.slow();
   await openWorld(page);
   await page.evaluate((moment) => window.scrollTo({ top: moment * window.innerHeight, behavior: "instant" }), ROOM_OPENS_AT + 0.01);
   await nameTag(page, roomProjects[0].name).click();
@@ -152,6 +154,24 @@ test("clips load, start silent, and credit their music", async ({ page }) => {
   await expect(panel(page).getByRole("heading", { name: "Career hub" })).toBeVisible();
   await expect(panel(page).getByRole("button", { name: "Play with sound" })).toBeVisible();
   await expect(panel(page).getByText("licensed under")).toHaveCount(0);
+});
+
+test("a trailer that starts with sound plays it right after the click", async ({ page }) => {
+  await openWorld(page);
+  await goToRoom(page);
+  await nameTag(page, "Yeddin").click();
+  await expect(panel(page).getByRole("button", { name: "Play with sound" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Only visitors who asked for less motion have to start it themselves.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await nameTag(page, "Yeddin").click();
+  const clip = panel(page).locator("video");
+  const state = () => clip.evaluate(({ muted, paused, currentTime }: HTMLVideoElement) => ({ muted, playing: !paused && currentTime > 0 }));
+  await expect.poll(state).toEqual({ muted: false, playing: true });
+  await expect(panel(page).getByRole("link", { name: "Download it" })).toBeVisible();
+  await panel(page).getByRole("button", { name: "Turn sound off" }).click();
+  await expect.poll(state).toEqual({ muted: true, playing: true });
 });
 
 test("without 3D, the projects appear as a plain list", async ({ page }) => {

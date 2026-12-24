@@ -6,7 +6,25 @@ import { getRoomProjects } from "@/lib/portfolio";
 import { ROOM_OBJECT_IDS } from "@/lib/world/catalogue";
 import { layoutLabels, OBJECT_SHARE, type View } from "@/lib/world/labels";
 import { createQualityGovernor } from "@/lib/world/quality";
-import { between, captionState, DESK_LEFT_AT, easeOutBack, momentAfter, momentAtDesk, STORY_SCENE_IDS, STORY_SCENES, stepsBefore, stopsFor, TIMELINE_END } from "@/lib/world/timeline";
+import {
+  between,
+  captionState,
+  DESK_LEFT_AT,
+  DESK_MIDDLE_AT,
+  DESK_STOPS,
+  deskPartAt,
+  drawerAt,
+  easeOutBack,
+  momentAfter,
+  momentAtDesk,
+  nextAtDesk,
+  PROJECTS_AT,
+  STORY_SCENE_IDS,
+  STORY_SCENES,
+  stepsBefore,
+  stopsFor,
+  TIMELINE_END,
+} from "@/lib/world/timeline";
 
 const PUBLIC = join(import.meta.dir, "../public");
 
@@ -45,9 +63,25 @@ describe("timeline", () => {
     expect(captionState("games", STORY_SCENES.games.from).opacity).toBe(0);
   });
 
-  test("finds the moment a phone shows each half of the desk", () => {
+  test("finds the moment a phone shows each part of the desk", () => {
     expect([momentAtDesk(-5.8), momentAtDesk(-2.7)]).toEqual([DESK_LEFT_AT, DESK_LEFT_AT]);
+    expect(momentAtDesk(0)).toBe(DESK_MIDDLE_AT);
     expect([momentAtDesk(2.6), momentAtDesk(5.9)]).toEqual([TIMELINE_END, TIMELINE_END]);
+    expect(DESK_STOPS.map(deskPartAt)).toEqual(["left", "middle", "right"]);
+  });
+
+  test("pulling the desk goes to the next part, and stays at its ends", () => {
+    expect([nextAtDesk(DESK_LEFT_AT, 90), nextAtDesk(DESK_MIDDLE_AT, 90), nextAtDesk(TIMELINE_END, 90)]).toEqual([DESK_MIDDLE_AT, TIMELINE_END, TIMELINE_END]);
+    expect([nextAtDesk(DESK_LEFT_AT, -90), nextAtDesk(DESK_MIDDLE_AT, -90), nextAtDesk(TIMELINE_END, -90)]).toEqual([DESK_LEFT_AT, DESK_LEFT_AT, DESK_MIDDLE_AT]);
+  });
+
+  test("the drawer is closed before the desk and open when its object can be picked", () => {
+    const closed = { pulled: 0, risen: 0 };
+    const open = { pulled: 1, risen: 1 };
+    expect([drawerAt(10.8, false), drawerAt(PROJECTS_AT, false), drawerAt(TIMELINE_END, false)]).toEqual([closed, open, open]);
+    expect([drawerAt(DESK_LEFT_AT, true), drawerAt(DESK_MIDDLE_AT, true), drawerAt(TIMELINE_END, true)]).toEqual([closed, open, open]);
+    // Nothing comes up through a drawer that is still shut.
+    for (let now = 11; now < 12.6; now += 0.01) if (drawerAt(now, false).risen > 0) expect(drawerAt(now, false).pulled).toBeGreaterThan(0.9);
   });
 
   test("clamps progress and lands exactly on target", () => {

@@ -38,7 +38,7 @@ With a mouse, the scroll position is the moment of the story: one screen of scro
 
 Phones, tablets and other narrow screens move from stop to stop instead. A stop is a moment when a scene is finished and its words can be read (`stopsFor`). All stops are equally far apart, and on touch screens every swipe ends at one of them, with scroll snapping from `app/portfolio.css`. Below the story the page scrolls freely.
 
-- Portrait screens see the desk in two halves. A finger can also pull it sideways (`onPull` in `lib/world/index.ts`).
+- Portrait screens see the desk in three parts: left, middle and right (`DESK_STOPS`). A finger can also pull it sideways (`onPull` in `lib/world/index.ts`).
 - `lib/world/scrolling.ts` translates between moments and scroll positions. Nothing else should calculate them.
 - The number of steps stands in the styles and in the timeline. A test keeps them the same.
 - After a swipe the picture follows at its own pace (`PACE`), so a scene is seen even when the page jumps.
@@ -51,13 +51,23 @@ Projects are added in the admin. Objects are drawn in code:
 1. Add its id and its parts to `ROOM_OBJECTS` in `catalogue.ts`. Every part gets a label.
 2. Build it in `objects/<id>.ts` with `defineObject` and register it in `objects/index.ts`.
 3. Give the room one more spot in `ROOM_SPOTS`, so there is a place for it.
-4. Run `bun run pictures` to draw its small picture for the admin.
+4. Run `bun run pictures` to draw its small picture for the admin. It draws all of them again, so only commit the ones you changed.
+
+An object can have an idle movement (`animate`). When nothing happens, the room only draws about ten times a second. `isBusy` says when a movement is quick enough to need every frame.
+
+### The drawer
+
+A spot with `inDrawer` lies in the desk's middle drawer. The drawer opens when the desk is reached (`drawerAt` in `timeline.ts`), and the object springs up instead of falling from above. Without a project at that spot, the drawer stays closed. The hand is made for it: its quilt fills the drawer, and is too wide for a shelf.
 
 ## Content
 
 Content lives in `data/*.json`, one file per section. `lib/content.ts` describes all of it: the build, the admin and the publishing API use the same rules. A wrong file stops the build instead of reaching visitors.
 
 A project has a `place`: `room`, `list` or `hidden`. Its `room` settings are kept when it leaves the room, so it can come back.
+
+A clip starts silent and offers its sound with a button. With `startsWithSound` it plays the sound right away. Browsers only allow that after a click, which opening a project is. If one still refuses, the clip starts silent like the others.
+
+The button to `liveUrl` says "Download it" when the link leads to GitHub releases (`nameOfLiveLink`).
 
 The music in the Delify clip is licensed under CC BY 4.0, which asks for visible credit. The credit is part of the clip's data and shows next to its sound button. Do not remove it.
 

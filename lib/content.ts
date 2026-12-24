@@ -37,7 +37,7 @@ export const MusicCreditSchema = z.object({
 });
 export type MusicCredit = z.infer<typeof MusicCreditSchema>;
 
-/** A short loop of the project in use. It starts silent, and `hasSound` adds a button that turns the sound on. */
+/** A short loop of the project in use. `hasSound` adds a button that turns the sound on and off. */
 export const RoomClipSchema = z.object({
   src: z.string().regex(/^\/media\/room\/[a-z0-9-]+\.mp4$/, "Add a video"),
   poster: z.string().regex(/^\/media\/room\/[a-z0-9-]+\.jpg$/, "Pick a still picture"),
@@ -46,6 +46,8 @@ export const RoomClipSchema = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   hasSound: z.boolean(),
+  /** Plays its sound from the start. Without it, a clip starts silent. */
+  startsWithSound: z.boolean().optional(),
   /** Only for music whose licence asks for credit. */
   music: MusicCreditSchema.optional(),
 });

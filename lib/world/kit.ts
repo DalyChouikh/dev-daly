@@ -45,6 +45,9 @@ export function flat(colour: string): THREE.MeshToonMaterial {
   return material;
 }
 
+/** The same three steps of shade on a painted pattern. */
+export const patterned = (map: THREE.Texture): THREE.MeshToonMaterial => new THREE.MeshToonMaterial({ map, gradientMap: shadeSteps });
+
 /** Same shading as `flat`, coloured per vertex so merged shapes need a single draw. */
 export const paintedMaterial = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: shadeSteps });
 
@@ -297,6 +300,10 @@ export const cylinder = (top: number, bottom: number, height: number, segments =
 
 export const ball = (radius: number, segments = 22, rows = 16): THREE.BufferGeometry =>
   shared(`ball ${radius} ${segments} ${rows}`, () => new THREE.SphereGeometry(radius, segments, rows));
+
+/** A round stick with round ends. `length` is the distance between the centres of its ends. */
+export const capsule = (radius: number, length: number): THREE.BufferGeometry =>
+  shared(`capsule ${radius} ${length}`, () => new THREE.CapsuleGeometry(radius, length, 5, 16));
 
 export const ring = (radius: number, tube: number, arc = Math.PI * 2): THREE.BufferGeometry =>
   shared(`ring ${radius} ${tube} ${arc}`, () => new THREE.TorusGeometry(radius, tube, 10, 36, arc));

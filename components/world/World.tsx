@@ -9,7 +9,7 @@ import { signatureOf } from "@/lib/portfolio";
 import type { World as WorldEngine } from "@/lib/world";
 import { ROOM_SPOTS } from "@/lib/world/catalogue";
 import { topOfMoment } from "@/lib/world/scrolling";
-import { momentAtDesk, PROJECTS_AT, STORY_SCENE_IDS, type StorySceneId, stopsFor } from "@/lib/world/timeline";
+import { DESK_STOPS, deskPartAt, momentAtDesk, PROJECTS_AT, STORY_SCENE_IDS, type StorySceneId, stopsFor } from "@/lib/world/timeline";
 
 const NAV_ITEMS = [
   { id: "story", label: "My story" },
@@ -49,13 +49,24 @@ const sceneryOf = (story: Story, projects: readonly RoomProject[]) => ({
   projects: projects.map(({ id, room: { object, spot, colour } }) => ({ id, object, spot, colour })),
 });
 
-/** Phones see one half of the desk at a time. This says that there is another one. */
-function DeskHint({ more }: { more: number }) {
+/** Phones see one part of the desk at a time. This says how many projects are still to come. */
+function DeskHint({ projects }: { projects: readonly RoomProject[] }) {
+  const moments = projects.map(({ room }) => momentAtDesk(ROOM_SPOTS[room.spot].position[0]));
   return (
     <div className="caption-hint">
-      <p data-half="left">{more > 0 ? `Swipe for ${more} more.` : "Scroll for more."}</p>
-      <p data-half="right">Scroll for more.</p>
-      <span className="desk-halves" aria-hidden="true" />
+      {DESK_STOPS.map((stop) => {
+        const more = moments.filter((moment) => moment > stop).length;
+        return (
+          <p key={stop} data-part={deskPartAt(stop)}>
+            {more > 0 ? `Swipe for ${more} more.` : "Scroll for more."}
+          </p>
+        );
+      })}
+      <span className="desk-parts" aria-hidden="true">
+        {DESK_STOPS.map((stop) => (
+          <i key={stop} data-part={deskPartAt(stop)} />
+        ))}
+      </span>
     </div>
   );
 }
@@ -80,7 +91,6 @@ export function World({ story, projects, profile, children }: WorldProps) {
   const [travelling, setTravelling] = useState(false);
   const openProject = projects.find(({ id }) => id === openId) ?? null;
   const signature = signatureOf(profile);
-  const onTheRight = projects.filter(({ room }) => ROOM_SPOTS[room.spot].position[0] > 0).length;
 
   // Only the admin's preview ever changes the scenery.
   const nextScenery = sceneryOf(story, projects);
@@ -226,7 +236,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
               {title ? <p className="caption-title">{title}</p> : null}
               {text ? <p className="caption-text">{text}</p> : null}
               {id === "intro" ? <p className="caption-signature">{signature}</p> : null}
-              {id === "room" ? <DeskHint more={onTheRight} /> : null}
+              {id === "room" ? <DeskHint projects={projects} /> : null}
             </div>
           );
         })}

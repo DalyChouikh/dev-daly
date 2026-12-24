@@ -1,15 +1,26 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RoomClip } from "@/lib/content";
 import { wantsLessMotion } from "@/lib/motion";
 
-/** A looping clip. It starts silent and offers its sound if it has any. Rendered after a click, so never on the server. */
+/** A looping clip. If it has sound, a button turns it on and off. Rendered after a click, so never on the server. */
 export function ClipPlayer({ clip }: { clip: RoomClip }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(true);
+  const { src, poster, alt, width, height, hasSound, startsWithSound = false, music } = clip;
   const [autoPlay] = useState(() => !wantsLessMotion());
-  const { src, poster, alt, width, height, hasSound, music } = clip;
+  const startsLoud = startsWithSound && autoPlay;
+  const [muted, setMuted] = useState(!startsLoud);
+
+  useEffect(() => {
+    const player = video.current;
+    if (!player || !startsLoud) return;
+    // Some browsers only allow sound right after a click. There it starts silent, like the other clips.
+    player.play().catch(() => {
+      player.muted = true;
+      player.play().catch(() => undefined);
+    });
+  }, [startsLoud]);
 
   function toggleSound() {
     const player = video.current;

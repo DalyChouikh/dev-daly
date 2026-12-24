@@ -619,6 +619,7 @@ fieldset.card {
 
 .map-shelf,
 .map-desk,
+.map-drawer,
 .map-tower,
 .map-monitor {
   position: absolute;
@@ -647,6 +648,15 @@ fieldset.card {
   width: 97%;
   height: 5%;
   background: #f5984a;
+}
+
+.map-drawer {
+  bottom: 1.6%;
+  left: 36.5%;
+  width: 27%;
+  height: 13.5%;
+  border-radius: 4px;
+  background: #e08a41;
 }
 
 .map-tower {

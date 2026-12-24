@@ -3,16 +3,17 @@ import projectData from "../data/projects.json";
 import { ProjectsSchema } from "../lib/content";
 import { getRoomProjects } from "../lib/portfolio";
 import { ROOM_SPOTS } from "../lib/world/catalogue";
-import { STORY_SCENE_IDS } from "../lib/world/timeline";
+import { DESK_STOPS, deskPartAt, momentAtDesk, STORY_SCENE_IDS } from "../lib/world/timeline";
 
 const SCREEN = { width: 390, height: 745 };
 test.use({ viewport: SCREEN, hasTouch: true, isMobile: true });
 
 /** The stops of the desk come after one stop for each scene of the story. */
 const DESK_LEFT = STORY_SCENE_IDS.length - 1;
-const DESK_RIGHT = DESK_LEFT + 1;
+const DESK_MIDDLE = DESK_LEFT + 1;
+const DESK_RIGHT = DESK_LEFT + 2;
 const projects = getRoomProjects(ProjectsSchema.parse(projectData));
-const namesOn = (side: -1 | 1) => projects.filter(({ room }) => Math.sign(ROOM_SPOTS[room.spot].position[0]) === side).map(({ name }) => name);
+const PARTS = DESK_STOPS.map((stop) => projects.filter(({ room }) => momentAtDesk(ROOM_SPOTS[room.spot].position[0]) === stop).map(({ name }) => name));
 
 interface Swipe {
   from: { x: number; y: number };
@@ -86,21 +87,32 @@ test("a slow finger reaches the next scene, or falls back to the last one", asyn
   await expect.poll(() => stopNow(page)).toBe(3);
 });
 
-test("the desk shows every project in two halves, and a finger can pull it sideways", async ({ page }) => {
+test("the desk shows every project in three parts, and a finger can pull it sideways", async ({ page }) => {
   const finger = await openAt(page, DESK_LEFT);
   const desk = { x: MIDDLE.x, y: SCREEN.height * 0.4 };
-  await expect(page.getByText(`Swipe for ${namesOn(1).length} more.`)).toBeVisible();
-  for (const name of namesOn(-1)) await expect(page.locator(".world-tag").filter({ hasText: name })).toBeInViewport({ ratio: 0.99 });
-
+  const readNames = async (part: number) => {
+    await expect.poll(() => stopNow(page)).toBe(DESK_LEFT + part);
+    await expect(page.locator(".world")).toHaveAttribute("data-desk", deskPartAt(DESK_STOPS[part]));
+    for (const name of PARTS[part]) {
+      const tag = page.locator(".world-tag").filter({ hasText: name });
+      await expect(tag).toBeInViewport({ ratio: 0.99 });
+      await expect(tag).toHaveCSS("opacity", "1");
+    }
+    const more = PARTS.slice(part + 1).flat().length;
+    await expect(page.locator(".caption-hint p:visible")).toHaveText(more > 0 ? `Swipe for ${more} more.` : "Scroll for more.");
+  };
+  await readNames(0);
   await swipe(page, finger, { from: { ...desk, x: 280 }, by: { x: -140 } });
-  await expect.poll(() => stopNow(page)).toBe(DESK_RIGHT);
-  for (const name of namesOn(1)) await expect(page.locator(".world-tag").filter({ hasText: name })).toBeInViewport({ ratio: 0.99 });
-
+  await readNames(1);
+  await swipe(page, finger, { from: { ...desk, x: 280 }, by: { x: -140 } });
+  await readNames(2);
   await swipe(page, finger, { from: { ...desk, x: 120 }, by: { x: 140 } });
-  await expect.poll(() => stopNow(page)).toBe(DESK_LEFT);
+  await readNames(1);
+
+  // A finger that hardly moves stays where it is.
   await swipe(page, finger, { from: { ...desk, x: 200 }, by: { x: -20 } });
   await page.waitForTimeout(400);
-  expect(await stopNow(page)).toBe(DESK_LEFT);
+  expect(await stopNow(page)).toBe(DESK_MIDDLE);
 });
 
 test("an open project closes when a finger moves on from its picture, but not when it reads the details", async ({ page }) => {
@@ -115,7 +127,7 @@ test("an open project closes when a finger moves on from its picture, but not wh
 
   await swipe(page, finger, { from: { x: MIDDLE.x, y: 120 }, by: { y: 160 } });
   await expect(world).toHaveAttribute("data-open", "false");
-  await expect.poll(() => stopNow(page)).toBe(DESK_LEFT);
+  await expect.poll(() => stopNow(page)).toBe(DESK_MIDDLE);
 });
 
 test("a phone on its side has one stop for the whole desk", async ({ page }) => {

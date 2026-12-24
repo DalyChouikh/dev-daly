@@ -2,6 +2,7 @@ import type { RoomObjectId } from "../catalogue";
 import { createBoombox } from "./boombox";
 import type { RoomObject } from "./define";
 import { createEasel } from "./easel";
+import { createHand } from "./hand";
 import { createHat } from "./hat";
 import { createLantern } from "./lantern";
 import { createMailbox } from "./mailbox";
@@ -16,6 +17,7 @@ import { createTaskBoard } from "./task-board";
 export const OBJECT_BUILDERS: Record<RoomObjectId, () => RoomObject> = {
   boombox: createBoombox,
   easel: createEasel,
+  hand: createHand,
   hat: createHat,
   lantern: createLantern,
   mailbox: createMailbox,

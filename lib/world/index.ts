@@ -3,6 +3,7 @@
  * `createWorld` is the only thing the page needs. It follows the scroll position by itself.
  */
 import * as THREE from "three";
+import { isInDrawer } from "./catalogue";
 import { setDisplayFont, setPen } from "./kit";
 import { PORTRAIT, type View } from "./labels";
 import { createOverlay, type OverlayElements } from "./overlay";
@@ -12,7 +13,7 @@ import { createMomentReader, hasStops } from "./scrolling";
 import { createShowcase, type ShowcaseProject } from "./showcase";
 import { createMonitor, SCREEN } from "./story/monitor";
 import { createStoryProps, fitHero, type HeroFit } from "./story/props";
-import { between, clamp, DESK_LEFT_AT, DESK_WALK, easeInOut, easeOutBack, follow, mix, momentAtDesk, ROOM_OPENS_AT, STORY_SCENES, TIMELINE_END } from "./timeline";
+import { between, clamp, DESK_LEFT_AT, DESK_WALK, easeInOut, easeOutBack, follow, mix, nextAtDesk, ROOM_OPENS_AT, STORY_SCENES, TIMELINE_END } from "./timeline";
 
 export interface WorldOptions extends OverlayElements {
   canvas: HTMLCanvasElement;
@@ -23,7 +24,7 @@ export interface WorldOptions extends OverlayElements {
   reducedMotion: boolean;
   /** Called when a visitor clicks an object, or the empty room next to an open one. */
   onPick: (id: string | null) => void;
-  /** Called when a finger has pulled the desk sideways, with the moment that shows the other half. */
+  /** Called when a finger has pulled the desk sideways, with the moment that shows the next part. */
   onWalk: (moment: number) => void;
 }
 
@@ -44,10 +45,10 @@ const WALK_AWAY = 0.35;
 const PACE = 1.25;
 /** Share of the way that is covered per second when a swipe passes several scenes. */
 const CATCH_UP = 1.7;
-/** Pixels a finger has to pull the desk before it goes to the other half. */
+/** Pixels a finger has to pull the desk before it goes to the next part. */
 const PULL = 40;
 const FIELD_OF_VIEW = 30;
-/** Width of the objects on one half of the desk. The camera steps back until they fit on a narrow screen. */
+/** Width of the objects on the left or the right part of the desk. The camera steps back until they fit on a narrow screen. */
 const HALF_DESK = 5.7;
 const SUN = { night: "#a9b8ff", day: "#fff4de" };
 
@@ -85,7 +86,7 @@ function createCameraRig() {
       const halfAngle = Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
       const wholeDesk = view.portrait ? clamp(HALF_DESK / (2 * halfAngle * camera.aspect), 17.5, 21) : Math.max(14.6, 8.1 / (halfAngle * camera.aspect));
       const roomBuilt = easeInOut(between(now, 5.35, 6));
-      // First the monitor alone, then the left half of the desk, then the right half.
+      // First the monitor alone, then the desk from left to right.
       const atDesk = view.portrait ? easeInOut(between(now, 10.8, 11.5)) : 0;
       const walk = (between(now, DESK_LEFT_AT, TIMELINE_END) * 2 - 1) * DESK_WALK * atDesk;
       // Tall phones have room above the desk. Looking lower lifts the name tags away from the words.
@@ -158,7 +159,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
 
   const scene = new THREE.Scene();
   const lights = createLights();
-  const room = createRoom();
+  const room = createRoom(options.projects.some(({ spot }) => isInDrawer(spot)));
   const monitor = createMonitor();
   const props = createStoryProps();
   const showcase = createShowcase(options.projects);
@@ -268,7 +269,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
 
     overlay.updateStory(now);
     props.update({ now, time, view, camera, tilt, hero });
-    room.update(now);
+    room.update(now, view.portrait);
     lights.dim(easeInOut(between(now, 5.35, 6)) * (1 - daylight(now)));
     cameraRig.update(now, zoom, view, tilt);
     updateMonitor(time, zoom);
@@ -276,7 +277,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     cameraRig.shift(showcase.focus, view);
     const frame = { now, time, delta, view, camera, tilt, reducedMotion };
     showcase.update(frame);
-    overlay.updateTags(showcase.tags(frame));
+    overlay.updateTags(showcase.tags(frame), view);
 
     setPen(view.width, view.height, view.portrait ? 2.5 : 3.3, view.portrait ? 1.4 : 1.9, time);
     renderer.shadowMap.needsUpdate = zoom < 0.98 && (shadowsChange || staleFrames > 0);
@@ -310,13 +311,14 @@ export async function createWorld(options: WorldOptions): Promise<World> {
   };
   const onPull = (event: PointerEvent) => {
     if (pull?.pointer !== event.pointerId) return;
-    pull.moments = ((pull.from - event.clientX) / view.width) * (TIMELINE_END - DESK_LEFT_AT);
+    // The desk stays under the finger: the screen shows this share of the whole walk.
+    pull.moments = ((pull.from - event.clientX) / view.width) * (HALF_DESK / (DESK_WALK * 2)) * (TIMELINE_END - DESK_LEFT_AT);
   };
   const onPullEnd = (event: PointerEvent) => {
     if (pull?.pointer !== event.pointerId) return;
     const pulled = pull.from - event.clientX;
     pull = null;
-    if (event.type === "pointerup" && Math.abs(pulled) > PULL) onWalk(momentAtDesk(pulled));
+    if (event.type === "pointerup" && Math.abs(pulled) > PULL) onWalk(nextAtDesk(momentOfPage(), pulled));
   };
 
   let lastDraw = 0;
@@ -331,12 +333,12 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     const scrolling = Math.abs(goalNow() - now) > 0.0005;
     const tilting = Math.abs(pointer.x - tilt.x) + Math.abs(pointer.y - tilt.y) > 0.004;
     const resized = canvas.clientWidth !== view.width || canvas.clientHeight !== view.height;
-    quietFrames = scrolling || tilting || resized || sharpnessChanged || staleFrames > 0 || showcase.moving ? 0 : quietFrames + 1;
+    quietFrames = scrolling || tilting || resized || sharpnessChanged || staleFrames > 0 || showcase.moving || showcase.busy ? 0 : quietFrames + 1;
     const resting = quietFrames >= 6 && now > ROOM_OPENS_AT && !showcase.openId;
     const gap = milliseconds - lastDraw;
     if (resting && gap < RESTING_INTERVAL) return;
     lastDraw = milliseconds;
-    draw(milliseconds / 1000, Math.min(LONGEST_FRAME, gap / 1000 || 0.016), now < 11.05 || scrolling || showcase.shadowsChange);
+    draw(milliseconds / 1000, Math.min(LONGEST_FRAME, gap / 1000 || 0.016), now < 11.05 || scrolling || showcase.shadowsChange || showcase.busy);
     if (!resting && quality.report(gap)) sharpnessChanged = true;
   };
 

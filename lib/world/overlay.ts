@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { labelLine, layoutLabels, type View } from "./labels";
 import type { LabelAnchor } from "./objects";
 import type { TagPosition } from "./showcase";
-import { BACKDROPS, between, captionState, DESK_LEFT_AT, STORY_SCENE_IDS, type StorySceneId, TIMELINE_END } from "./timeline";
+import { BACKDROPS, between, captionState, deskPartAt, STORY_SCENE_IDS, type StorySceneId } from "./timeline";
 
 /** The elements the page hands over. React renders them, the overlay only moves them. */
 export interface OverlayElements {
@@ -27,7 +27,7 @@ export interface Overlay {
   /** Where the text under the big word begins, needed to place the remote on phones. */
   introTop: () => number;
   updateStory: (now: number) => void;
-  updateTags: (tags: readonly TagPosition[]) => void;
+  updateTags: (tags: readonly TagPosition[], view: View) => void;
   updateLabels: (view: View, open: OpenLabels | null) => void;
 }
 
@@ -50,7 +50,7 @@ export function createOverlay({ root, stage, word, captions, tags, labels, lines
     updateStory(now) {
       stage.style.backgroundColor = `#${backdropAt(now, colour).getHexString()}`;
       root.dataset.night = String(now > 5.65 && now < 10.55);
-      root.dataset.desk = now > (DESK_LEFT_AT + TIMELINE_END) / 2 ? "right" : "left";
+      root.dataset.desk = deskPartAt(now);
       word.style.transform = `translateY(${-between(now, 0.5, 1.5) * 110}%)`;
       word.style.visibility = now > 1.5 ? "hidden" : "visible";
       STORY_SCENE_IDS.forEach((id) => {
@@ -63,12 +63,14 @@ export function createOverlay({ root, stage, word, captions, tags, labels, lines
       });
     },
 
-    updateTags(positions) {
+    updateTags(positions, { width, portrait }) {
       positions.forEach(({ id, x, y, visible, highlighted }) => {
         const tag = tags.get(id);
         if (!tag) return;
         tag.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-        tag.style.opacity = visible ? "1" : "0";
+        // Portrait screens cut the desk off at both sides. A name appears when all of it can be read.
+        const cutOff = portrait && Math.abs(x - width / 2) + tag.offsetWidth / 2 > width / 2;
+        tag.style.opacity = visible && !cutOff ? "1" : "0";
         tag.style.pointerEvents = visible ? "auto" : "none";
         tag.tabIndex = visible ? 0 : -1;
         tag.dataset.highlighted = String(highlighted);

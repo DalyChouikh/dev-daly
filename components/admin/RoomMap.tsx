@@ -19,10 +19,10 @@ const place = ([x, y]: readonly [number, number, ...number[]]): CSSProperties =>
   bottom: `${((y - ROOM.bottom) / ROOM.height) * 100}%`,
 });
 
-/** Names hang as far below their object as in the real room, which keeps neighbours apart. */
+/** Names hang as far below their object as in the real room, which keeps neighbours apart. Only the drawer has its name in front. */
 const hang = (spot: RoomSpotId): CSSProperties => {
   const { position, tag } = ROOM_SPOTS[spot];
-  return { marginTop: `${((position[1] - tag[1]) / ROOM.width) * 100}cqw` };
+  return { marginTop: `${(Math.max(0, position[1] - tag[1]) / ROOM.width) * 100}cqw` };
 };
 
 interface RoomMapProps {
@@ -43,6 +43,7 @@ export function RoomMap({ projects, movingId, onMove }: RoomMapProps) {
         <div className="map-tower" />
         <div className="map-monitor" />
         <div className="map-desk" />
+        <div className="map-drawer" />
         <ul>
           {ROOM_SPOT_IDS.map((spot) => {
             const project = standing.get(spot);

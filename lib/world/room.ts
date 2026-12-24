@@ -1,10 +1,11 @@
 /** The room around the desk: tiled wall, window with a view of Monastir, desk, shelves and floor. */
 import * as THREE from "three";
 import { ball, box, createCanvas, extrude, group, INK, paint, part, slab } from "./kit";
-import { between, easeInOut, easeOutBack, mix } from "./timeline";
+import { between, drawerAt, easeInOut, easeOutBack, mix } from "./timeline";
 
 const WOOD = "#e79a50";
 const DARK_WOOD = "#c97b3c";
+const INSIDE = "#8f5226";
 const BLUE = "#1f5fe0";
 const WALL = { night: "#2b3780", day: "#f2f5ff" };
 const TILES = { night: "#6472b8", day: "#ffffff" };
@@ -120,14 +121,26 @@ function createWindow(view: THREE.Texture): THREE.Group {
   );
 }
 
-function createDesk(): THREE.Group {
-  const drawer = (x: number) =>
-    group([part(slab(3.6, 0.7, 0.08, 0.05), WOOD), part(ball(0.1), "#ffc83d", { position: [0, 0, 0.1], creases: false })], { position: [x, -0.72, 1.34] });
+/** Where the front of a closed drawer is, and how far the middle one comes out. */
+const DRAWER = { front: 1.34, reach: 1.16 };
+
+/** The front of a drawer. Only the one that opens needs a box behind it. */
+function createDrawer(x: number, opens: boolean): THREE.Group {
+  const side = (at: number) => part(box(0.08, 0.6, 1.2), INSIDE, { position: [at, 0.02, -0.64] });
+  const inside = opens
+    ? [side(-1.64), side(1.64), part(box(3.3, 0.06, 1.2), INSIDE, { position: [0, -0.27, -0.64] }), part(box(3.3, 0.6, 0.08), INSIDE, { position: [0, 0.02, -1.24] })]
+    : [];
+  return group([part(slab(3.6, 0.7, 0.08, 0.05), WOOD), part(ball(0.1), "#ffc83d", { position: [0, 0, 0.1], creases: false }), ...inside], {
+    position: [x, -0.72, DRAWER.front],
+  });
+}
+
+function createDesk(drawers: THREE.Object3D[]): THREE.Group {
   return group([
     part(box(14.4, 0.22, 3.1), WOOD, { position: [0, -0.11, 0] }),
     part(box(13.8, 1, 0.12), DARK_WOOD, { position: [0, -0.72, 1.25] }),
     ...[-6.7, 6.7].map((x) => part(box(0.34, 5, 0.34), DARK_WOOD, { position: [x, -2.6, 1.2] })),
-    ...[-4.6, 0, 4.6].map(drawer),
+    ...drawers,
   ]);
 }
 
@@ -139,13 +152,14 @@ function createShelf(x: number, width: number): THREE.Group {
 export interface Room {
   root: THREE.Group;
   /** Builds the room as the story reaches it, and turns night into day. */
-  update: (now: number) => void;
+  update: (now: number, portrait: boolean) => void;
 }
 
 /** How far the night has turned into day, from 0 to 1. */
 export const daylight = (now: number): number => easeInOut(between(now, 10.2, 11));
 
-export function createRoom(): Room {
+/** `opensDrawer` says whether a project lies in the middle drawer. */
+export function createRoom(opensDrawer: boolean): Room {
   const wallMaterial = new THREE.MeshToonMaterial({ color: WALL.day });
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(70, 26), wallMaterial);
   wall.position.set(0, 6, -1.7);
@@ -160,7 +174,8 @@ export function createRoom(): Room {
 
   const view = createWindowView();
   const window = createWindow(view.texture);
-  const desk = createDesk();
+  const drawer = createDrawer(0, opensDrawer);
+  const desk = createDesk([createDrawer(-4.6, false), drawer, createDrawer(4.6, false)]);
   const shelves = [createShelf(-4.7, 3), createShelf(4.4, 4.5)];
   const floor = part(box(70, 0.2, 14), "#b9452f", { position: [0, -4.6, 3], outline: false });
   const root = group([backWall, window, desk, ...shelves, floor]);
@@ -178,11 +193,12 @@ export function createRoom(): Room {
 
   return {
     root,
-    update(now) {
+    update(now, portrait) {
       root.visible = now > 5.3;
       if (!root.visible) return;
       backWall.position.y = (1 - easeInOut(between(now, 5.35, 6))) * -16;
       desk.position.y = (1 - easeInOut(between(now, 5.4, 6.05))) * -9;
+      if (opensDrawer) drawer.position.z = DRAWER.front + drawerAt(now, portrait).pulled * DRAWER.reach;
       floor.visible = now > 5.6;
       window.scale.setScalar(Math.max(0.001, easeOutBack(between(now, 5.75, 6.15))));
       shelves.forEach((shelf, i) => {

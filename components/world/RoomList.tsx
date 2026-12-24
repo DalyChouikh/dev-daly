@@ -1,5 +1,5 @@
 import type { RoomProject } from "@/lib/content";
-import { listInWords } from "@/lib/portfolio";
+import { listInWords, nameOfLiveLink } from "@/lib/portfolio";
 
 /** The room's projects without the room. It takes over when 3D or JavaScript is not available. */
 export function RoomList({ projects }: { projects: readonly RoomProject[] }) {
@@ -13,7 +13,7 @@ export function RoomList({ projects }: { projects: readonly RoomProject[] }) {
             <p>{summary}</p>
             {room.numbers.length > 0 ? <p>{room.numbers.map(({ value, label }) => `${value} ${label}`).join(", ")}.</p> : null}
             <p>Made with {listInWords(madeWith)}.</p>
-            {liveUrl ? <a href={liveUrl}>Open the site</a> : null} {githubUrl ? <a href={githubUrl}>See the code</a> : null}
+            {liveUrl ? <a href={liveUrl}>{nameOfLiveLink(liveUrl)}</a> : null} {githubUrl ? <a href={githubUrl}>See the code</a> : null}
           </li>
         ))}
       </ul>

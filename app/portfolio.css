@@ -320,35 +320,39 @@ html:has(.site) {
   }
 }
 
-/* Only portrait screens see one half of the desk at a time. */
+/* Only portrait screens see one part of the desk at a time. */
 .site .caption .caption-hint {
   display: none;
 }
 
-.world[data-desk="left"] [data-half="right"],
-.world[data-desk="right"] [data-half="left"] {
+.caption-hint p {
   display: none;
 }
 
-.desk-halves {
+.desk-parts {
   display: flex;
   gap: 7px;
   justify-content: center;
   margin: 5px 0 2px;
 
-  &::before,
-  &::after {
+  & i {
     width: 9px;
     height: 9px;
     border: 2px solid var(--ink);
     border-radius: 50%;
-    content: "";
   }
+}
 
-  .world[data-desk="left"] &::before,
-  .world[data-desk="right"] &::after {
-    background: var(--ink);
-  }
+.world[data-desk="left"] p[data-part="left"],
+.world[data-desk="middle"] p[data-part="middle"],
+.world[data-desk="right"] p[data-part="right"] {
+  display: block;
+}
+
+.world[data-desk="left"] i[data-part="left"],
+.world[data-desk="middle"] i[data-part="middle"],
+.world[data-desk="right"] i[data-part="right"] {
+  background: var(--ink);
 }
 
 /* ---------------------------------------------------------------- the room */
@@ -593,7 +597,7 @@ html:has(.site) {
   }
 
   /* Without portrait, the whole desk is one stop. */
-  .world-stop:nth-last-child(2) {
+  .world-stop:nth-last-child(-n + 3) {
     display: none;
   }
 
@@ -878,7 +882,7 @@ html:has(.site) {
 @media (max-aspect-ratio: 85/100), (max-width: 639px) and (max-aspect-ratio: 125/100) {
   .site .world {
     --step: 0.65;
-    --steps: 10;
+    --steps: 11;
 
     & .world-stop {
       display: block;

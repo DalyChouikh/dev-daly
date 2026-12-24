@@ -204,6 +204,53 @@
     }
   },
   {
+    "id": "yeddin",
+    "name": "Yeddin",
+    "summary": "Control your computer with your hand. All it needs is a webcam. The name is Tunisian for “hands” (يدين). Free for Windows, macOS and Linux.",
+    "madeWith": [
+      "Python",
+      "MediaPipe",
+      "PySide6",
+      "OpenCV"
+    ],
+    "year": "2026",
+    "githubUrl": "https://github.com/DalyChouikh/yeddin",
+    "liveUrl": "https://github.com/DalyChouikh/yeddin/releases/latest",
+    "place": "room",
+    "room": {
+      "object": "hand",
+      "spot": "drawer-middle",
+      "colour": "#7fa2f2",
+      "numbers": [
+        {
+          "value": "93.9%+",
+          "label": "of each hand shape read right, in tests with two people"
+        },
+        {
+          "value": "11 ms",
+          "label": "to find a hand in a picture"
+        }
+      ],
+      "labels": {
+        "points": "21 points, read by two networks I trained",
+        "camera": "No picture leaves your computer",
+        "cursor": "Point to move, pinch to click",
+        "quilt": "It was cold. The mouse was over there."
+      },
+      "clips": [
+        {
+          "src": "/media/room/yeddin.mp4",
+          "poster": "/media/room/yeddin.jpg",
+          "alt": "The trailer: someone wrapped in a yellow quilt plays music with one hand, then a cook and a speaker turn pages with a flick",
+          "width": 960,
+          "height": 540,
+          "hasSound": true,
+          "startsWithSound": true
+        }
+      ]
+    }
+  },
+  {
     "id": "tapnshow",
     "name": "TapNShow",
     "summary": "Know who’s coming before the meeting starts. Clubs send invites from their own Gmail.",

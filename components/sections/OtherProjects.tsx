@@ -1,5 +1,5 @@
 import type { Project } from "@/lib/content";
-import { listInWords } from "@/lib/portfolio";
+import { listInWords, nameOfLiveLink } from "@/lib/portfolio";
 
 interface OtherProjectsProps {
   heading: string;
@@ -22,7 +22,7 @@ export function OtherProjects({ heading, projects, githubUrl }: OtherProjectsPro
             </p>
             {project.liveUrl ? (
               <a className="button button-yellow" href={project.liveUrl} target="_blank" rel="noopener">
-                Open the site
+                {nameOfLiveLink(project.liveUrl)}
               </a>
             ) : null}
             {project.githubUrl ? (

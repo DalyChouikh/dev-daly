@@ -26,10 +26,13 @@ export const PROJECTS_AT = 11.6;
 /** From here on the objects in the room can be opened. */
 export const ROOM_OPENS_AT = 11.2;
 
-/** Portrait screens only show half of the desk, so scrolling walks this far to each side of its middle. */
+/** Portrait screens only show a part of the desk, so scrolling walks this far to each side of its middle. */
 export const DESK_WALK = 4.3;
-/** Portrait screens start at the left half, once everything has landed there, and end at the right half. */
+/** Portrait screens start at the left part, once everything has landed there, and end at the right part. */
 export const DESK_LEFT_AT = 11.65;
+export const DESK_MIDDLE_AT = (DESK_LEFT_AT + TIMELINE_END) / 2;
+/** Where a swipe can end at the desk on portrait screens, from left to right. */
+export const DESK_STOPS = [DESK_LEFT_AT, DESK_MIDDLE_AT, TIMELINE_END] as const;
 
 /** Moments when a scene is finished: everything has arrived and the words can be read. */
 const STORY_STOPS = [0, 2, 3.6, 5.2, 6.4, 7.75, 8.5, 10, 10.8] as const;
@@ -38,7 +41,7 @@ const STORY_STOPS = [0, 2, 3.6, 5.2, 6.4, 7.75, 8.5, 10, 10.8] as const;
  * Where a swipe can end on phones and tablets. Every stop is equally far from the last one,
  * however much happens in between, so all swipes feel the same.
  */
-export const stopsFor = (portrait: boolean): readonly number[] => [...STORY_STOPS, ...(portrait ? [DESK_LEFT_AT, TIMELINE_END] : [12])];
+export const stopsFor = (portrait: boolean): readonly number[] => [...STORY_STOPS, ...(portrait ? DESK_STOPS : [12])];
 
 /** Background colours of the page at given moments, blended in between. */
 export const BACKDROPS: readonly { at: number; colour: string }[] = [
@@ -57,8 +60,26 @@ export const mix = (from: number, to: number, amount: number): number => from + 
 /** How far `now` is between two moments, from 0 to 1. */
 export const between = (now: number, from: number, to: number): number => clamp((now - from) / (to - from));
 
+/** The stop at the desk that is closest to a moment: 0 is the left part, 1 the middle and 2 the right part. */
+const deskStopNear = (moment: number): number => Math.round(clamp((moment - DESK_LEFT_AT) / (TIMELINE_END - DESK_LEFT_AT)) * (DESK_STOPS.length - 1));
+
+/** The part of the desk a portrait screen looks at. */
+export const deskPartAt = (moment: number): "left" | "middle" | "right" => (["left", "middle", "right"] as const)[deskStopNear(moment)];
+
 /** The moment a portrait screen shows this place on the desk, given from left (-) to right (+). */
-export const momentAtDesk = (x: number): number => (x < 0 ? DESK_LEFT_AT : TIMELINE_END);
+export const momentAtDesk = (x: number): number => DESK_STOPS[deskStopNear(mix(DESK_LEFT_AT, TIMELINE_END, x / DESK_WALK / 2 + 0.5))];
+
+/** The next stop at the desk to the left (-1) or to the right (1), or the same one at its end. */
+export const nextAtDesk = (moment: number, direction: number): number => DESK_STOPS[clamp(deskStopNear(moment) + Math.sign(direction), 0, DESK_STOPS.length - 1)];
+
+/**
+ * How far the desk's drawer is pulled out, and how far the object inside has come up, both from 0 to 1.
+ * On portrait screens this happens while the camera walks to the middle, so nobody misses it.
+ */
+export function drawerAt(now: number, portrait: boolean): { pulled: number; risen: number } {
+  const [from, to] = portrait ? [11.78, 12.08] : [11.2, PROJECTS_AT];
+  return { pulled: easeInOut(between(now, from, mix(from, to, 0.6))), risen: between(now, mix(from, to, 0.5), to) };
+}
 
 /** The moment after this many steps of scrolling. Without stops, a step is one unit of the timeline. */
 export function momentAfter(steps: number, stops: readonly number[] | null): number {

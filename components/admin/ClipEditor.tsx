@@ -24,14 +24,14 @@ export function ClipEditor({ projectId, clip, path, onChange, onRemove }: ClipEd
   const video = useRef<HTMLVideoElement>(null);
   const [stillTaken, setStillTaken] = useState(false);
   const local = (url: string) => files[`public${url}`]?.url ?? url;
-  const { music, hasSound } = clip;
+  const { music, hasSound, startsWithSound } = clip;
   const changeMusic = (patch: Partial<MusicCredit>) => onChange({ ...clip, music: { ...EMPTY_CREDIT, ...music, ...patch } });
   const musicField = (key: keyof MusicCredit) => ({ path: `${path}.music.${key}`, value: music?.[key] ?? "", onChange: (value: string) => changeMusic({ [key]: value }) });
 
   async function replace(file: File) {
     const prepared = await prepareClip(file, projectId);
     addFiles(prepared.files);
-    onChange({ ...clip, ...prepared.clip, music: prepared.clip.hasSound ? music : undefined });
+    onChange({ ...clip, ...prepared.clip, music: prepared.clip.hasSound ? music : undefined, startsWithSound: prepared.clip.hasSound ? startsWithSound : undefined });
     setStillTaken(false);
   }
 
@@ -59,7 +59,8 @@ export function ClipEditor({ projectId, clip, path, onChange, onRemove }: ClipEd
       <TextField label="What the video shows" path={`${path}.alt`} hint="Read aloud to people who cannot see it." value={clip.alt} onChange={(alt) => onChange({ ...clip, alt })} />
       {hasSound ? (
         <>
-          <p>This video has sound, so visitors get a “Play with sound” button.</p>
+          <p>This video has sound, so visitors get a button that turns it on and off.</p>
+          <Toggle label="Start with the sound on" checked={startsWithSound === true} onChange={(on) => onChange({ ...clip, startsWithSound: on || undefined })} />
           <Toggle label="The music needs a credit" checked={music !== undefined} onChange={(credited) => onChange({ ...clip, music: credited ? EMPTY_CREDIT : undefined })} />
           {music ? (
             <div className="card">

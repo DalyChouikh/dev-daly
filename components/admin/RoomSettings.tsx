@@ -73,7 +73,7 @@ export function RoomSettings({ project, path, onChange }: RoomSettingsProps) {
       </div>
 
       <h3>Video</h3>
-      <p className="hint">MP4, up to 4 MB, with demo data only. It plays in a loop and starts silent.</p>
+      <p className="hint">MP4, up to 4 MB, with demo data only. It plays in a loop.</p>
       {room.clips.map((clip, index) => (
         <ClipEditor
           key={index}

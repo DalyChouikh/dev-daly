@@ -75,7 +75,7 @@ export function ProjectScreen() {
         <TextField label="Year" path={`${path}.year`} value={project.year} onChange={(year) => replace({ ...project, year })} />
       </div>
       <div className="pair">
-        <TextField label="Link to the site" path={`${path}.liveUrl`} type="url" hint="Leave empty if it is not online." value={project.liveUrl} onChange={(liveUrl) => replace({ ...project, liveUrl })} />
+        <TextField label="Link to the site" path={`${path}.liveUrl`} type="url" hint="Leave empty if it is not online. A link to GitHub releases becomes a download button." value={project.liveUrl} onChange={(liveUrl) => replace({ ...project, liveUrl })} />
         <TextField label="Link to the code" path={`${path}.githubUrl`} type="url" hint="Leave empty if it is private." value={project.githubUrl} onChange={(githubUrl) => replace({ ...project, githubUrl })} />
       </div>
 

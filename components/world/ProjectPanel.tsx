@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ClipPlayer } from "@/components/world/ClipPlayer";
 import type { RoomClip, RoomProject } from "@/lib/content";
-import { listInWords } from "@/lib/portfolio";
+import { listInWords, nameOfLiveLink } from "@/lib/portfolio";
 
 interface ProjectPanelProps {
   project: RoomProject | null;
@@ -53,7 +53,7 @@ export function ProjectPanel({ project, onClose, onNext }: ProjectPanelProps) {
           <div className="panel-actions">
             {shown.liveUrl ? (
               <a className="button button-yellow" href={shown.liveUrl} target="_blank" rel="noopener">
-                Open the site
+                {nameOfLiveLink(shown.liveUrl)}
               </a>
             ) : null}
             {shown.githubUrl ? (
