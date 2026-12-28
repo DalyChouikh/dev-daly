@@ -225,8 +225,8 @@
       "colour": "#7fa2f2",
       "numbers": [
         {
-          "value": "93.9%+",
-          "label": "of each hand shape read right, in tests with two people"
+          "value": "96.3%",
+          "label": "of hand shapes read right, in tests with two people"
         },
         {
           "value": "11 ms",
