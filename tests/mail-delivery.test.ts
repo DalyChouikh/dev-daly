@@ -10,7 +10,6 @@ import {
 } from "bun:test";
 import nodemailer, { type SendMailOptions } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
-import { formatISO } from "date-fns";
 import {
   buildContactEmailHtml,
   buildContactEmailText,
@@ -116,7 +115,7 @@ describe("contact provider payloads", () => {
       expect(payload.text).toBe(buildContactEmailText(form, { receivedAt }));
       expect(payload.html).toBe(buildContactEmailHtml(form, { receivedAt }));
       expect(payload.text).toContain(form.message);
-      expect(payload.html).toContain("#38450f");
+      expect(payload.html).toContain("#ffc83d");
       if (provider === "resend") {
         expect(resendPayloads[0].to).toEqual(["owner@example.test"]);
         expect(resendPayloads[0].reply_to).toBe(form.email);
@@ -159,8 +158,8 @@ describe("contact provider payloads", () => {
       await sendContactEmail(submission);
       const payload =
         provider === "resend" ? resendPayloads[0] : smtpPayloads[0];
-      expect(payload.text).toContain(formatISO(receivedAt));
-      expect(payload.html).toContain(formatISO(receivedAt));
+      expect(payload.text).toContain("15:32, Tunis time");
+      expect(payload.html).toContain("15:32, Tunis time");
     },
   );
 

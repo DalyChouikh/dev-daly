@@ -1,18 +1,10 @@
 SAMPLE NOTIFICATION — fictional content
 
-Daly Chouikh
-Software & AI Engineer
-
-New contact message
-===================
-
-Received: 2026-10-25T09:15:00+01:00
+You’ve got something to open.
 
 From: Amira Ben Salem
 Email: amira+project@example.test
 
-Message:
---------
 Hello Daly,
 
 I came across your portfolio and would love to discuss a project with you. We are building a small tool to help our team explore research documents.
@@ -22,8 +14,7 @@ Are you available for a conversation next week?
 Best,
 Amira
 
-Reply directly to this email to reach amira+project@example.test.
-
--------------------
-Portfolio: https://www.dev-daly.tn
-An automated notification from the portfolio contact form.
+--
+You can also reply to this email. It goes straight to amira+project@example.test.
+From the contact form on https://www.dev-daly.tn
+Sunday, 25 October 2026 at 09:15, Tunis time

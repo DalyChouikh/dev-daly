@@ -115,7 +115,7 @@ Every API route checks the signed session by itself, and so does the workspace p
 
 ## Email
 
-`/api/contact` sends the contact form with the provider from the environment variables.
+`/api/contact` sends the contact form with the provider from the environment variables. `lib/email-template.ts` writes the email. Its picture, `public/brand/email-mailbox.gif`, plays once, and is loaded from the address in `NEXT_PUBLIC_APP_URL`.
 
 ## Checks
 

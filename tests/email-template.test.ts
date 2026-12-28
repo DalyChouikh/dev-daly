@@ -6,8 +6,6 @@ import {
   setSystemTime,
   test,
 } from "bun:test";
-import { formatISO } from "date-fns";
-import profile from "@/data/profile.json";
 import {
   buildContactEmailHtml,
   buildContactEmailText,
@@ -15,11 +13,6 @@ import {
 import type { ContactForm } from "@/lib/types";
 
 const environment = process.env;
-const originalIdentity = {
-  name: profile.name,
-  displayName: profile.displayName,
-  title: profile.title,
-};
 const receivedAt = new Date("2026-10-24T14:32:09Z");
 const form: ContactForm = {
   name: "Amira Ben Salem",
@@ -36,46 +29,45 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Object.assign(profile, originalIdentity);
   process.env = environment;
   setSystemTime();
 });
 
-describe("contact email identity and content", () => {
-  test("uses the Olive identity with email-compatible layout and readable image fallbacks", () => {
+const HEADLINE = "You’ve got something to open.";
+
+describe("contact email content", () => {
+  test("looks like the portfolio, with a layout that mail apps understand", () => {
     const html = buildContactEmailHtml(form);
-    expect(html).toContain("#ecebe7");
-    expect(html).toContain("#38450f");
+    expect(html).toContain("#ffc83d");
+    expect(html).toContain("#17122b");
     expect(html).toContain('role="presentation"');
-    expect(html).toContain(profile.displayName || profile.name);
-    expect(html).toContain("New contact message");
     expect(html).toContain(
-      "https://portfolio.example.test/brand/png/daly-wordmark-2040.png",
+      'src="https://portfolio.example.test/brand/email-mailbox.gif"',
     );
-    expect(html).toContain('alt="Daly"');
     expect(html).not.toMatch(/<svg|@font-face|linear-gradient|<script/i);
   });
 
-  test("uses escaped profile identity and title while preserving original plain text", () => {
-    Object.assign(profile, {
-      displayName: 'Daly <Studio> & "Team"',
-      title: "Software & <AI> Engineer",
-    });
-    const html = buildContactEmailHtml(form);
-    const text = buildContactEmailText(form);
-    expect(html).toContain("Daly &lt;Studio&gt; &amp; &quot;Team&quot;");
-    expect(html).toContain("Software &amp; &lt;AI&gt; Engineer");
-    expect(html).not.toContain("<Studio>");
-    expect(text).toContain(profile.displayName);
-    expect(text).toContain(profile.title);
+  test("says the headline in words when the picture is blocked or has no address", () => {
+    expect(buildContactEmailHtml(form)).toContain(`alt="${HEADLINE}"`);
+    const html = buildContactEmailHtml(form, { siteUrl: "" });
+    expect(html).not.toContain("<img");
+    expect(html).toContain(`${HEADLINE}</span></h1>`);
   });
 
-  test("keeps section labels readable without uppercase tracked captions", () => {
+  test("starts with the first words of the message, for the inbox", () => {
+    const start = (message: string) =>
+      /mso-hide:all;">([^<]*)<\/div>/u.exec(
+        buildContactEmailHtml({ ...form, message }),
+      )?.[1];
+    expect(start("Hello Daly,\n\n  Are you <free>?")).toBe(
+      "Hello Daly, Are you &lt;free&gt;?",
+    );
+    expect(start("👋".repeat(400))).toBe(`${"👋".repeat(140)}…`);
+  });
+
+  test("lets names and messages choose their own reading direction", () => {
     const html = buildContactEmailHtml(form);
-    expect(html).not.toContain("Portfolio / Contact");
-    expect(html).not.toContain("text-transform:uppercase");
-    expect(html).not.toContain("letter-spacing:1px");
-    expect(html).not.toContain("font-size:11px");
+    expect(html.match(/<p dir="auto"/g)).toHaveLength(2);
   });
 
   test("escapes the complete submitted name, email and message", () => {
@@ -106,23 +98,22 @@ describe("contact email identity and content", () => {
     expect(html).not.toMatch(/<table[^>]+width="[0-9]+"/i);
   });
 
-  test("accepts a fixed received time and makes its timezone explicit in both alternatives", () => {
-    const options = { receivedAt: new Date("2026-03-29T01:59:59Z") };
-    const timestamp = formatISO(options.receivedAt);
-    expect(buildContactEmailHtml(form, options)).toContain(timestamp);
-    expect(buildContactEmailText(form, options)).toContain(timestamp);
+  test("tells the time in Tunis, even when the day differs from the server's", () => {
+    const options = { receivedAt: new Date("2026-03-28T23:30:00Z") };
+    for (const build of [buildContactEmailHtml, buildContactEmailText])
+      expect(build(form, options)).toMatch(
+        /Sunday,? 29 March 2026 at 00:30, Tunis time/u,
+      );
   });
 
-  test("plain text includes full original content, identity and the same reply instructions", () => {
+  test("plain text includes full original content and the same reply instructions", () => {
     const text = buildContactEmailText(form);
-    expect(text).toContain(profile.displayName || profile.name);
-    expect(text).toContain("New contact message");
+    expect(text).toContain(HEADLINE);
     expect(text).toContain(`From: ${form.name}`);
     expect(text).toContain(`Email: ${form.email}`);
     expect(text).toContain(form.message);
-    expect(text).toContain(formatISO(receivedAt));
     expect(text).toContain(
-      `Reply directly to this email to reach ${form.email}.`,
+      `You can also reply to this email. It goes straight to ${form.email}.`,
     );
     expect(text).not.toContain("&amp;");
     expect(text).not.toContain("<table");
@@ -135,7 +126,7 @@ describe("contact email identity and content", () => {
     });
     expect(html).toContain('href="mailto:sender%3Fbcc%3Dother%40example.test"');
     expect(html).not.toContain('href="mailto:sender?bcc=');
-    expect(html).toContain("Reply directly to this email");
+    expect(html).toContain("You can also reply to this email");
     expect(html).not.toContain("do not reply");
   });
 
@@ -159,13 +150,13 @@ describe("contact email identity and content", () => {
 });
 
 describe("configured portfolio URL", () => {
-  test("normalizes the configured URL to its origin for portfolio and logo links", () => {
+  test("normalizes the configured URL to its origin for the picture and the link", () => {
     process.env.NEXT_PUBLIC_APP_URL =
       "https://portfolio.example.test/path?source=email#contact";
     const html = buildContactEmailHtml(form);
     expect(html).toContain('href="https://portfolio.example.test"');
     expect(html).toContain(
-      'src="https://portfolio.example.test/brand/png/daly-wordmark-2040.png"',
+      'src="https://portfolio.example.test/brand/email-mailbox.gif"',
     );
     expect(html).not.toContain("source=email");
     expect(buildContactEmailText(form)).toContain(
@@ -204,7 +195,7 @@ describe("configured portfolio URL", () => {
         /(?:href|src)="(?:https?:|javascript:|data:|\/\/)/i,
       );
       expect(html).not.toContain('onmouseover="');
-      expect(html).toContain(profile.displayName || profile.name);
+      expect(html).toContain(HEADLINE);
       expect(html).toContain("I would love to discuss a project with you.");
       expect(text).not.toContain("localhost");
       expect(text).not.toContain("password");

@@ -17,12 +17,12 @@ const options = {
 };
 const directory = new URL("../public/preview/", import.meta.url);
 const notice =
-  '<div style="padding:12px 16px;text-align:center;background:#38450f;color:#ecebe7;font:13px/1.5 Arial,sans-serif;">Sample notification · Fictional sender and message · <a href="contact-email.txt" style="color:inherit;text-decoration:underline;">Plain-text version</a></div>';
-// A relative logo lets the specimen show the same asset before production promotion.
+  '<div style="padding:12px 16px;text-align:center;background:#17122b;color:#ffffff;font:13px/1.5 Arial,sans-serif;">Sample notification · Fictional sender and message · <a href="contact-email.txt" style="color:inherit;text-decoration:underline;">Plain-text version</a></div>';
+// A relative address shows the picture before it is live.
 const html = buildContactEmailHtml(sample, options)
   .replace(
-    'src="https://www.dev-daly.tn/brand/png/daly-wordmark-2040.png"',
-    'src="/brand/png/daly-wordmark-2040.png"',
+    'src="https://www.dev-daly.tn/brand/email-mailbox.gif"',
+    'src="/brand/email-mailbox.gif"',
   )
   .replace(/(<body\b[^>]*>)/u, "$1" + notice);
 await mkdir(directory, { recursive: true });
