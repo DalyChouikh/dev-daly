@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { statSync } from "node:fs";
 import { join } from "node:path";
-import { BAR, BEAT, LOOP_IDS, loopsOf, loudnessOf, MUSIC_FOLDER, nextStep, type PartId, partAt, type Place, silenceIsOver, startsWithSilence } from "@/lib/music/score";
+import { BAR, bandArrives, bandStartFor, BEAT, CHORDS, LOOP_IDS, loopsOf, loudnessOf, MUSIC_FOLDER, nextStep, type PartId, partAt, type Place } from "@/lib/music/score";
 import { STOPS, TIMELINE_END } from "@/lib/world/timeline";
 
 const inStory = (moment: number): Place => ({ moment, factsTop: 5, contactTop: 9 });
@@ -41,16 +41,19 @@ describe("score", () => {
     expect(partsAlong(shaking.map((by) => atFacts(-3, 0.6 + by)))).toEqual(["ending"]);
   });
 
-  test("only the way down to the desk goes through silence", () => {
-    expect(PARTS.filter((from) => startsWithSilence(from, "desk"))).toEqual(["remotes", "phones", "desktops", "computer", "decision", "desk"]);
-    expect(startsWithSilence("desk", "facts")).toBe(false);
-    expect(startsWithSilence("desk", "decision")).toBe(false);
+  test("the band only arrives on the way down to the desk", () => {
+    expect(PARTS.filter((from) => bandArrives(from, "desk"))).toEqual(["remotes", "phones", "desktops", "computer", "decision", "desk"]);
+    expect(bandArrives("desk", "facts")).toBe(false);
+    expect(bandArrives("desk", "decision")).toBe(false);
   });
 
-  test("the silence lasts until the projects have landed, but never too short or too long", () => {
-    expect([silenceIsOver(inStory(12), 0.2), silenceIsOver(inStory(12), 0.6)]).toEqual([false, true]);
-    expect([silenceIsOver(inStory(11.1), 0.6), silenceIsOver(inStory(11.1), 1.3)]).toEqual([false, true]);
-    expect(silenceIsOver(atFacts(0.2), 0.6)).toBe(true);
+  test("the band joins near its beginning, on the chord that is due", () => {
+    const start = 3.2;
+    for (let bar = 1; bar < 40; bar++) {
+      const at = start + bar * BAR;
+      const barOfTheBand = (at - bandStartFor(start, at)) / BAR;
+      expect(barOfTheBand).toBeCloseTo(bar % CHORDS);
+    }
   });
 
   test("every part but the end has loops, and none is louder than its file", () => {
@@ -66,8 +69,8 @@ describe("score", () => {
   });
 });
 
-test("ships a file for every loop and the ending, small enough for a phone", () => {
-  const sizes = [...LOOP_IDS, "ending"].map((name) => statSync(join(import.meta.dir, "../public", MUSIC_FOLDER, `${name}.mp3`)).size);
+test("ships a file for every loop, the way to the desk and the ending, small enough for a phone", () => {
+  const sizes = [...LOOP_IDS, "swell", "ending"].map((name) => statSync(join(import.meta.dir, "../public", MUSIC_FOLDER, `${name}.mp3`)).size);
   expect(Math.min(...sizes)).toBeGreaterThan(10_000);
   expect(sizes.reduce((total, size) => total + size, 0)).toBeLessThan(2_200_000);
 });

@@ -1,6 +1,8 @@
 /** Plays the song in the browser and follows the visitor through the page. What plays where is decided in score.ts. */
 import {
   BAR,
+  bandArrives,
+  bandStartFor,
   BEAT,
   LOOP_IDS,
   LOOPS,
@@ -13,8 +15,6 @@ import {
   type PartId,
   partAt,
   type Place,
-  silenceIsOver,
-  startsWithSilence,
 } from "./score";
 
 export interface Surroundings {
@@ -32,12 +32,18 @@ export interface Player {
   dispose: () => void;
 }
 
-/** The last chord comes this many seconds after the start of its file. Before it, a short fill leads there. */
-const CHORD_AT = BEAT;
+/** Sounds that play once, and how many seconds after the start of their file the moment comes that they lead to. */
+const SINGLES = { swell: BAR, ending: BEAT };
+type SingleId = keyof typeof SINGLES;
+/**
+ * The band's way to the desk. It begins muffled under the music before it, and opens up on a bar.
+ * `shortest` is the least time in seconds that this takes. The longest is one bar more.
+ */
+const ARRIVAL = { shortest: BEAT, from: 260, to: 3_200, band: 0.6, others: 0.6 };
 /** Sounds are planned this many seconds ahead, so none starts late. */
 const AHEAD = 0.04;
 /** Seconds after which a change of loudness is about two thirds done. */
-const GLIDE = { cut: 0.012, layer: 0.06, room: 0.12, back: 0.3, settle: 2.5 };
+const GLIDE = { cut: 0.012, layer: 0.06, room: 0.12, handover: 0.22, back: 0.3, settle: 2.5 };
 /** Next to the facts the music starts at full size and then makes room for reading. */
 const FACTS = { fullFor: 2 * BAR, whileReading: 0.55 };
 const OUTDOORS = 20_000;
@@ -49,6 +55,15 @@ interface Loop {
   gain: GainNode;
   buffer: AudioBuffer | null;
   source: AudioBufferSourceNode | null;
+  /** When its first bar began, or would have. */
+  start: number;
+}
+
+/** A sound that plays once and leads to `moment`. */
+interface Single {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  moment: number;
 }
 
 export function createPlayer(whereIsTheVisitor: () => Place): Player {
@@ -67,19 +82,26 @@ export function createPlayer(whereIsTheVisitor: () => Place): Player {
   wall.frequency.value = OUTDOORS;
   wall.connect(room);
   const song = createGain(1, wall);
-  const lastChord = createGain(1, wall);
-  const loops = Object.fromEntries(LOOP_IDS.map((id): [string, Loop] => [id, { gain: createGain(0, song), buffer: null, source: null }])) as Record<LoopId, Loop>;
+  /** The band comes through this door when it arrives. */
+  const door = context.createBiquadFilter();
+  door.type = "lowpass";
+  door.frequency.value = OUTDOORS;
+  door.connect(song);
+  const loops = Object.fromEntries(
+    LOOP_IDS.map((id): [string, Loop] => [id, { gain: createGain(0, id === "band" ? door : song), buffer: null, source: null, start: 0 }]),
+  ) as Record<LoopId, Loop>;
+  const singles = new Map<SingleId, AudioBuffer>();
   const files = new Map<string, Promise<AudioBuffer>>();
 
-  /** When the first bar of all loops began. */
+  /** When the first bar of the song began. All bars and beats are counted from here. */
   let start = 0;
   let part: PartId | null = null;
-  /** Since when the music is silent before the desk. */
-  let silentSince: number | null = null;
+  let swell: Single | null = null;
+  /** Until then the band is on its way to the desk. */
+  let arrivedAt = 0;
   /** Somebody who turns the music on next to the contact form wants to hear some of it first. */
   let endingWaits = false;
-  let ending: { source: AudioBufferSourceNode; chordAt: number } | null = null;
-  let endingFile: AudioBuffer | null = null;
+  let ending: Single | null = null;
   let wanted = false;
   let frame = 0;
   let disposed = false;
@@ -108,14 +130,15 @@ export function createPlayer(whereIsTheVisitor: () => Place): Player {
     loop.source = null;
     if (!loop.buffer) return;
     const length = LOOPS[id] * BAR;
-    const at = Math.max(start, now() + AHEAD);
+    const at = now() + AHEAD;
+    const position = (((at - loop.start) % length) + length) % length;
     const source = context.createBufferSource();
     source.buffer = loop.buffer;
     source.loop = true;
     source.loopStart = MARGIN;
     source.loopEnd = MARGIN + length;
     source.connect(loop.gain);
-    source.start(at, MARGIN + ((at - start) % length));
+    source.start(at, MARGIN + position);
     loop.source = source;
   };
 
@@ -127,50 +150,87 @@ export function createPlayer(whereIsTheVisitor: () => Place): Player {
     startLoop(id);
   };
 
-  /** Everything the visitor may still need, one file after the other. A missing one only leaves its layer out. */
+  const loadSingle = async (id: SingleId) => {
+    singles.set(id, await load(id));
+  };
+
+  /** Everything the visitor may still need, one file after the other. A part without its files is skipped. */
   const loadTheRest = async () => {
     for (const id of LOOP_IDS) await loadLoop(id).catch(() => undefined);
-    endingFile = await load("ending").catch(() => null);
+    await loadSingle("swell").catch(() => undefined);
+    await loadSingle("ending").catch(() => undefined);
+  };
+
+  /** Plays a single so that its moment comes at `moment`. With less time left, it starts further in. */
+  const playSingle = (id: SingleId, moment: number): Single | null => {
+    const buffer = singles.get(id);
+    if (!buffer) return null;
+    const at = Math.max(now(), moment - SINGLES[id]);
+    const gain = createGain(0, wall);
+    gain.gain.setTargetAtTime(1, at, GLIDE.cut);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gain);
+    source.start(at, SINGLES[id] - (moment - at));
+    source.onended = () => gain.disconnect();
+    return { source, gain, moment };
+  };
+
+  const fadeSingle = (single: Single | null) => {
+    if (!single) return;
+    glide(single.gain.gain, 0, now(), GLIDE.room);
+    single.source.stop(now() + 1);
   };
 
   const mixFor = (next: PartId, at: number, seconds: number) => {
     LOOP_IDS.forEach((id) => glide(loops[id].gain.gain, loudnessOf(id, next), at, seconds));
     glide(song.gain, 1, at, seconds);
+    glide(door.frequency, OUTDOORS, at, seconds);
     if (next === "facts") song.gain.setTargetAtTime(FACTS.whileReading, at + FACTS.fullFor, GLIDE.settle);
   };
 
   /** Starts all loops again at their first bar. Only while nothing can be heard. */
   const beginAt = (next: PartId, seconds: number) => {
-    silentSince = null;
     start = now() + AHEAD;
-    LOOP_IDS.forEach(startLoop);
+    LOOP_IDS.forEach((id) => {
+      loops[id].start = start;
+      startLoop(id);
+    });
     mixFor(next, start, seconds);
   };
 
-  const fallSilent = () => {
-    silentSince = now();
-    LOOP_IDS.forEach((id) => glide(loops[id].gain.gain, 0, now(), GLIDE.cut));
+  /** The band rises from under the music that plays now, and takes over on the next bar. Nothing ever stops. */
+  const letTheBandArrive = (previous: PartId) => {
+    const at = nextStep(start, now() + ARRIVAL.shortest, BAR);
+    const way = at - now();
+    for (const id of ["band", "bigger"] as const) {
+      loops[id].start = bandStartFor(start, at);
+      startLoop(id);
+    }
+    LOOP_IDS.forEach((id) => {
+      const { gain } = loops[id].gain;
+      glide(gain, id === "band" ? ARRIVAL.band : loudnessOf(id, previous) * ARRIVAL.others, now(), way / 2);
+      gain.setTargetAtTime(loudnessOf(id, "desk"), at, id === "band" ? GLIDE.layer : GLIDE.handover);
+    });
+    glide(song.gain, 1, now(), GLIDE.layer);
+    door.frequency.cancelScheduledValues(now());
+    door.frequency.setValueAtTime(ARRIVAL.from, now());
+    door.frequency.exponentialRampToValueAtTime(ARRIVAL.to, at);
+    door.frequency.exponentialRampToValueAtTime(OUTDOORS, at + BEAT / 2);
+    swell = playSingle("swell", at);
+    arrivedAt = at + BEAT;
   };
 
   /** A short fill, the last chord on the next bar, and nothing after it. */
   const finish = () => {
-    silentSince = null;
-    const chordAt = nextStep(start, now() + CHORD_AT + AHEAD, BAR);
+    const chordAt = nextStep(start, now() + SINGLES.ending + AHEAD, BAR);
     LOOP_IDS.forEach((id) => glide(loops[id].gain.gain, 0, chordAt, GLIDE.cut));
-    if (!endingFile) return;
-    const source = context.createBufferSource();
-    source.buffer = endingFile;
-    source.connect(lastChord);
-    lastChord.gain.cancelScheduledValues(now());
-    lastChord.gain.setValueAtTime(1, now());
-    source.start(chordAt - CHORD_AT);
-    ending = { source, chordAt };
+    ending = playSingle("ending", chordAt);
   };
 
   const comeBack = (next: PartId) => {
-    const chordHasPlayed = !ending || now() >= ending.chordAt;
-    glide(lastChord.gain, 0, now(), GLIDE.room);
-    ending?.source.stop(now() + 1);
+    const chordHasPlayed = !ending || now() >= ending.moment;
+    fadeSingle(ending);
     ending = null;
     if (chordHasPlayed) beginAt(next, GLIDE.back);
     else mixFor(next, now(), GLIDE.layer);
@@ -182,27 +242,28 @@ export function createPlayer(whereIsTheVisitor: () => Place): Player {
     if (previous === null) beginAt(next, GLIDE.back);
     else if (next === "ending") finish();
     else if (previous === "ending") comeBack(next);
-    else if (startsWithSilence(previous, next)) fallSilent();
-    // On the way past the desk, the silence still ends the same way.
-    else if (silentSince === null || next !== "facts") {
-      silentSince = null;
+    else if (bandArrives(previous, next)) letTheBandArrive(previous);
+    else {
+      if (now() < arrivedAt) fadeSingle(swell);
+      arrivedAt = 0;
       mixFor(next, nextStep(start, now() + AHEAD, BEAT), GLIDE.layer);
     }
   };
 
-  const placeNow = (): { place: Place; next: PartId } => {
-    const place = whereIsTheVisitor();
-    const next = partAt(place, part);
+  const partHere = (): PartId => {
+    const next = partAt(whereIsTheVisitor(), part);
     if (part === null) endingWaits = next === "ending";
     else if (next !== "ending") endingWaits = false;
-    return { place, next: endingWaits ? "facts" : next };
+    return endingWaits ? "facts" : next;
   };
 
   const follow = () => {
     frame = requestAnimationFrame(follow);
-    const { place, next } = placeNow();
-    if (next !== part) change(next);
-    if (part && silentSince !== null && silenceIsOver(place, now() - silentSince)) beginAt(part, GLIDE.cut / 4);
+    const next = partHere();
+    if (next === part) return;
+    // The last part goes on until the next one is loaded, and the band arrives before it can get bigger.
+    const canChange = loopsOf(next).every((id) => loops[id].buffer) && !(next === "facts" && now() < arrivedAt);
+    if (canChange) change(next);
   };
 
   const isAudible = () => wanted && part !== null && !document.hidden;
@@ -234,9 +295,9 @@ export function createPlayer(whereIsTheVisitor: () => Place): Player {
       }
       const resumed = context.resume();
       if (part === null) {
-        await Promise.all([resumed, ...loopsOf(placeNow().next).map(loadLoop)]);
+        await Promise.all([resumed, ...loopsOf(partHere()).map(loadLoop)]);
         if (disposed || !wanted) return;
-        change(placeNow().next);
+        change(partHere());
         void loadTheRest();
       }
       update();

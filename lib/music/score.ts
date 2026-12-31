@@ -6,6 +6,8 @@
 /** Seconds. */
 export const BEAT = 0.5;
 export const BAR = 4 * BEAT;
+/** Bars until the chords start over. */
+export const CHORDS = 4;
 /** Every loop's file also holds this many seconds from before its start and after its end, because MP3 blurs the edges of a file. */
 export const MARGIN = 0.25;
 export const MUSIC_FOLDER = "/media/music";
@@ -40,11 +42,6 @@ const LOUDNESS: Record<PartId, Partial<Record<LoopId, number>>> = {
 export const loudnessOf = (loop: LoopId, part: PartId): number => LOUDNESS[part][loop] ?? 0;
 export const loopsOf = (part: PartId): LoopId[] => LOOP_IDS.filter((loop) => loudnessOf(loop, part) > 0);
 
-/** The projects have landed. The music, silent since they began to fall, comes back with everything. */
-const LANDED_AT = 11.4;
-/** Seconds of silence before that. The longest is for visitors who stop scrolling halfway. */
-const SILENCE = { shortest: BEAT, longest: 1.2 };
-
 /** Where the visitor is. The tops are measured in screen heights: 0 is the upper edge of the screen, 1 the lower. */
 export interface Place {
   /** The moment of the story that the picture shows. */
@@ -65,14 +62,11 @@ export function partAt({ moment, factsTop, contactTop }: Place, current: PartId 
   return (STORY_PARTS.findLast(({ id, from }) => moment >= (id === current ? from - STORY_SLACK : from)) ?? STORY_PARTS[0]).id;
 }
 
-/** Coming down the story, the desk starts with silence. Coming back up from the facts, it does not. */
-export const startsWithSilence = (from: PartId, to: PartId): boolean => to === "desk" && from !== "facts" && from !== "ending";
-
-/** Whether the silence before the desk is over. */
-export function silenceIsOver({ moment, factsTop }: Place, seconds: number): boolean {
-  if (seconds >= SILENCE.longest) return true;
-  return seconds >= SILENCE.shortest && (moment >= LANDED_AT || factsTop < FACTS.enter);
-}
+/** Coming down the story, the band grows out of the music before it. Coming back up from the facts, it already plays. */
+export const bandArrives = (from: PartId, to: PartId): boolean => to === "desk" && from !== "facts" && from !== "ending";
 
 /** The next beat, bar or other step of a clock that started at `start`, never before `earliest`. */
 export const nextStep = (start: number, earliest: number, step: number): number => start + Math.max(0, Math.ceil((earliest - start) / step - 1e-6)) * step;
+
+/** Where the band's first bar has to be, so that it joins at `at` near its beginning and on the chord that is due then. */
+export const bandStartFor = (start: number, at: number): number => at - (Math.round((at - start) / BAR) % CHORDS) * BAR;

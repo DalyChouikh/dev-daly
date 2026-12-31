@@ -66,7 +66,7 @@ test("the music waits for a click, stays on for the whole page, and ends at the 
   await page.getByRole("button", { name: "Play with music" }).first().click();
   await expect(musicSwitch(page)).toHaveAccessibleName("Turn music off");
   await expectMusic(page, true);
-  await expect.poll(() => files.length).toBe(8);
+  await expect.poll(() => files.length).toBe(9);
 
   await scrollTo(page, PROJECTS_AT);
   await expectMusic(page, true);

@@ -81,7 +81,7 @@ The page has its own song. It only plays for visitors who ask for it, with "Play
 - `lib/music/player.ts` plays it. All loops run on one clock, 120 beats a minute, and follow the same four chords. A change waits for the next beat, so every part fits the one before.
 - `components/world/Music.tsx` has the buttons, and tells the player when a project is open or a clip has sound.
 
-The parts follow the picture. A melody plays while things are taken apart, and gets a bass and a beat. A chip tune plays inside the computer. When the projects fall onto the desk everything stops for a moment, and the whole band comes in as they land. Next to the facts it gets bigger, then quieter for reading. At the contact form it ends with one chord.
+The parts follow the picture. A melody plays while things are taken apart, and gets a bass and a beat. A chip tune plays inside the computer. When the projects fall onto the desk, the band rises from under the chip tune and takes over on the next bar, on the same beat and chord, so nothing stops. Next to the facts it gets bigger, then quieter for reading. At the contact form it ends with one chord.
 
 With a project open, the music sounds as if it came from the next room. It stops completely while a clip's sound is on, and in a hidden tab.
 
