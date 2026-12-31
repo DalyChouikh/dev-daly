@@ -31,6 +31,7 @@ Both are bundled in `app/fonts`, so nothing loads from another company's server.
 - One idea per screen of the story: one title, at most two short sentences.
 - Movement follows scrolling or a click. Nothing slides in just because it became visible.
 - Visitors who ask for less movement see the same scenes without animation, and clips wait for a click.
+- Sound waits for a click. The music follows the picture, and gives way to clips and to reading.
 - Words are plain: say what a thing does, not how impressive it is.
 - Everything shown in recordings is demo data.
 

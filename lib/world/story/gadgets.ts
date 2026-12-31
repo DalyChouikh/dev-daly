@@ -15,6 +15,13 @@ export interface Gadget {
   animate?: (time: number) => void;
 }
 
+/** A remote whose red button can be pressed. */
+export interface Remote extends Gadget {
+  power: THREE.Group;
+  /** Invisible, and larger than the button, so a finger finds it too. */
+  powerArea: THREE.Mesh;
+}
+
 function gadget(root: THREE.Group, animate?: (time: number) => void): Gadget {
   return { root, open: createOpening(root), animate };
 }
@@ -24,7 +31,7 @@ function keypad(rows: number, columns: number, at: (row: number, column: number)
   return Array.from({ length: rows * columns }, (_, i) => at(Math.floor(i / columns), i % columns));
 }
 
-export function createRemote(): Gadget {
+export function createRemote(): Remote {
   const digits = keypad(4, 3, (row, column) => [-0.3 + column * 0.3, 0.42 - row * 0.29, 0.2, 0.17, 0.07]);
   const wheel: Hole = [0, -1.13, 0.52, 0.52, 0.26];
   const power: Hole = [-0.3, 1.42, 0.22, 0.22, 0.11];
@@ -33,12 +40,16 @@ export function createRemote(): Gadget {
     [[0.3, 0.8, 0.2, 0.17, 0.07], "#36c275"],
     [[-0.3, 0.8, 0.2, 0.17, 0.07], "#ffc83d"],
   ];
-  const keys: [Hole, string][] = [...digits.map((key): [Hole, string] => [key, "#f4f1ff"]), [wheel, "#e9e6f5"], [power, "#ff3f3f"], ...coloured];
+  const keys: [Hole, string][] = [...digits.map((key): [Hole, string] => [key, "#f4f1ff"]), [wheel, "#e9e6f5"], ...coloured];
+  const holes = [...keys.map(([hole]) => hole), power];
 
   const rubber = part(slab(0.98, 3.3, 0.07, 0.2), "#b9b6cf", { position: [0, 0, 0.03], travel: [0, 0, 0.75] });
-  keys.forEach(([[x, y, width, height, radius], colour]) =>
-    rubber.add(part(slab(width * 0.84, height * 0.84, 0.24, radius * 0.84), colour, { position: [x, y, 0.14] })),
-  );
+  const key = ([x, y, width, height, radius]: Hole, colour: string) =>
+    part(slab(width * 0.84, height * 0.84, 0.24, radius * 0.84), colour, { position: [x, y, 0.14] });
+  const powerArea = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.3), new THREE.MeshBasicMaterial({ visible: false }));
+  const powerKey = group([key(power, "#ff3f3f")]);
+  powerArea.position.set(power[0], power[1], 0.2);
+  rubber.add(...keys.map(([hole, colour]) => key(hole, colour)), powerKey, powerArea);
   rubber.add(part(cylinder(0.08, 0.08, 0.3, 16), "#8f8ba8", { position: [0, -1.13, 0.16], rotation: FACING }));
 
   const board = part(slab(0.98, 3.35, 0.06, 0.1), CIRCUIT_GREEN, { position: [0, 0, -0.03], travel: [0, 0, 0.02] });
@@ -58,9 +69,9 @@ export function createRemote(): Gadget {
       { position: [x, -1, -0.1], rotation: [0, 0, spin], travel: [x * 1.6, -0.35, -0.62], turn: [0.3, 0, x * 2.2] },
     );
 
-  return gadget(
+  const remote = gadget(
     group([
-      part(panel("remote front", 1.15, 3.7, 0.2, 0.3, keys.map(([hole]) => hole)), "#3d3860", { position: [0, 0, 0.12], travel: [0, 0, 1.75] }),
+      part(panel("remote front", 1.15, 3.7, 0.2, 0.3, holes), "#3d3860", { position: [0, 0, 0.12], travel: [0, 0, 1.75] }),
       rubber,
       board,
       battery(-0.2, 0),
@@ -70,6 +81,7 @@ export function createRemote(): Gadget {
       part(cylinder(0.1, 0.1, 0.1, 16), "#ff5a78", { position: [0, 1.86, 0], travel: [0, 0.35, 0] }),
     ]),
   );
+  return { ...remote, power: powerKey, powerArea };
 }
 
 export function createOldPhone(): Gadget {

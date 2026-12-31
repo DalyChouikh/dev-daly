@@ -2,6 +2,7 @@
 
 import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { MusicInvitation, MusicSwitch, useMusic } from "@/components/world/Music";
 import { ProjectPanel } from "@/components/world/ProjectPanel";
 import { type Profile, RESUME_URL, type RoomProject, type Story } from "@/lib/content";
 import { wantsLessMotion } from "@/lib/motion";
@@ -97,6 +98,8 @@ export function World({ story, projects, profile, children }: WorldProps) {
   /** For the 3D, which can start again while a project is open. */
   const latestOpenId = useRef<string | null>(null);
   const [travelling, setTravelling] = useState(false);
+  /** The moment of the last drawing. The music follows the picture, not the scroll position. */
+  const moment = useRef(0);
   const openProject = projects.find(({ id }) => id === openId) ?? null;
   const signature = signatureOf(profile);
 
@@ -110,6 +113,16 @@ export function World({ story, projects, profile, children }: WorldProps) {
     latestOpenId.current = id;
     setOpenId(id);
   }, []);
+
+  const whereIsTheVisitor = useCallback(() => {
+    const screen = window.innerHeight;
+    return {
+      moment: moment.current,
+      factsTop: need(track.current).getBoundingClientRect().bottom / screen,
+      contactTop: need(document.getElementById("contact")).getBoundingClientRect().top / screen,
+    };
+  }, []);
+  const { state: musicState, toggle: toggleMusic, onClipSound } = useMusic(whereIsTheVisitor, openId !== null);
 
   const close = useCallback(() => {
     const tag = openId ? tags.get(openId) : null;
@@ -140,6 +153,10 @@ export function World({ story, projects, profile, children }: WorldProps) {
         displayFont,
         reducedMotion: wantsLessMotion(),
         onPick: show,
+        onPower: toggleMusic,
+        onMoment(now) {
+          moment.current = now;
+        },
       });
       if (abandoned) {
         world.dispose();
@@ -160,7 +177,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
       engine.current?.dispose();
       engine.current = null;
     };
-  }, [scenery, show, captions, tags]);
+  }, [scenery, show, captions, tags, toggleMusic]);
 
   useEffect(() => {
     if (!openId) return;
@@ -185,10 +202,10 @@ export function World({ story, projects, profile, children }: WorldProps) {
 
   function travel(event: MouseEvent<HTMLAnchorElement>, id: string) {
     show(null);
-    const moment = STORY_STOPS.get(id);
-    if (moment === undefined || status !== "ready") return;
+    const goal = STORY_STOPS.get(id);
+    if (goal === undefined || status !== "ready") return;
     event.preventDefault();
-    const top = pageTopOf(moment);
+    const top = pageTopOf(goal);
     if (Math.abs(top - window.scrollY) < window.innerHeight * LONGEST_SCROLL) {
       window.scrollTo({ top, behavior: wantsLessMotion() ? "instant" : "smooth" });
       return;
@@ -196,7 +213,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
     setTravelling(true);
     curtain.current = setTimeout(() => {
       window.scrollTo({ top, behavior: "instant" });
-      engine.current?.jumpTo(moment);
+      engine.current?.jumpTo(goal);
       setTravelling(false);
     }, CURTAIN_MS);
   }
@@ -235,6 +252,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
             </a>
           </nav>
         </header>
+        <MusicSwitch state={musicState} toggle={toggleMusic} />
 
         {STORY_SCENE_IDS.map((id) => {
           const { title, text } = story.scenes[id];
@@ -242,7 +260,12 @@ export function World({ story, projects, profile, children }: WorldProps) {
             <div key={id} ref={keep(captions, id)} className="caption" data-scene={id}>
               {title ? <p className="caption-title">{title}</p> : null}
               {text ? <p className="caption-text">{text}</p> : null}
-              {id === "intro" ? <p className="caption-signature">{signature}</p> : null}
+              {id === "intro" ? (
+                <>
+                  <p className="caption-signature">{signature}</p>
+                  <MusicInvitation state={musicState} toggle={toggleMusic} />
+                </>
+              ) : null}
               {id === "room" ? <DeskHint onStep={(direction) => engine.current?.stepAside(direction)} /> : null}
             </div>
           );
@@ -278,7 +301,7 @@ export function World({ story, projects, profile, children }: WorldProps) {
             : null}
         </div>
 
-        <ProjectPanel project={openProject} onClose={close} onNext={showNext} />
+        <ProjectPanel project={openProject} onClose={close} onNext={showNext} mayStartLoud={musicState !== "off"} onClipSound={onClipSound} />
         <div className="world-curtain" aria-hidden="true" />
       </div>
       {STOPS.map((moment, index) => (

@@ -26,6 +26,10 @@ export interface WorldOptions extends OverlayElements {
   reducedMotion: boolean;
   /** Called when a visitor clicks an object, or the empty room next to an open one. */
   onPick: (id: string | null) => void;
+  /** Called when a visitor presses the red button of the remote. */
+  onPower: () => void;
+  /** Called with every drawing, with the moment of the story it shows. */
+  onMoment: (now: number) => void;
 }
 
 export interface World {
@@ -149,7 +153,7 @@ async function warmUp(renderer: THREE.WebGLRenderer, scenes: { scene: THREE.Scen
 
 /** Builds the world and starts drawing it. Rejects when the browser has no WebGL. */
 export async function createWorld(options: WorldOptions): Promise<World> {
-  const { canvas, track, stage, reducedMotion, onPick } = options;
+  const { canvas, track, stage, reducedMotion, onPick, onPower, onMoment } = options;
   setDisplayFont(options.displayFont);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -259,6 +263,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     const goal = momentOfPage();
     approach(goal, delta);
     closeWhenLeaving(goal);
+    onMoment(now);
     tilt.x += (pointer.x - tilt.x) * follow(4.5, delta);
     tilt.y += (pointer.y - tilt.y) * follow(4.5, delta);
     const time = reducedMotion ? 0 : seconds;
@@ -286,17 +291,23 @@ export async function createWorld(options: WorldOptions): Promise<World> {
     overlay.updateLabels(view, anchors && showcase.openId ? { ...anchors, anchors: showcase.labelAnchors(showcase.openId) } : null);
   };
 
-  const objectUnder = (event: MouseEvent): string | null => {
+  const pointOf = (event: MouseEvent): THREE.Vector2 => {
     const box = stage.getBoundingClientRect();
-    return showcase.pick(new THREE.Vector2(((event.clientX - box.left) / view.width) * 2 - 1, 1 - ((event.clientY - box.top) / view.height) * 2), camera);
+    return new THREE.Vector2(((event.clientX - box.left) / view.width) * 2 - 1, 1 - ((event.clientY - box.top) / view.height) * 2);
   };
+  const objectUnder = (event: MouseEvent) => showcase.pick(pointOf(event), camera);
+  const isOnPower = (event: MouseEvent) => now < STORY_SCENES.remotes.to && props.isOnPower(pointOf(event), camera);
   const onPointerMove = (event: PointerEvent) => {
     pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
     pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
     showcase.hoverId = now > ROOM_OPENS_AT && !showcase.openId && event.target === canvas ? objectUnder(event) : null;
-    canvas.style.cursor = showcase.hoverId ? "pointer" : "";
+    canvas.style.cursor = showcase.hoverId || (event.target === canvas && isOnPower(event)) ? "pointer" : "";
   };
   const onClick = (event: MouseEvent) => {
+    if (isOnPower(event)) {
+      props.pressPower();
+      onPower();
+    }
     if (now < ROOM_OPENS_AT) return;
     const id = objectUnder(event);
     if (showcase.openId ? id !== showcase.openId : id) onPick(showcase.openId ? null : id);

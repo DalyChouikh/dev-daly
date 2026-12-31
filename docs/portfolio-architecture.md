@@ -67,11 +67,25 @@ Content lives in `data/*.json`, one file per section. `lib/content.ts` describes
 
 A project has a `place`: `room`, `list` or `hidden`. Its `room` settings are kept when it leaves the room, so it can come back.
 
-A clip starts silent and offers its sound with a button. With `startsWithSound` it plays the sound right away. Browsers only allow that after a click, which opening a project is. If one still refuses, the clip starts silent like the others.
+A clip starts silent and offers its sound with a button. With `startsWithSound` it plays the sound right away. Browsers only allow that after a click, which opening a project is. If one still refuses, the clip starts silent like the others. It also starts silent for visitors who turned the music off.
 
 The button to `liveUrl` says "Download it" when the link leads to GitHub releases (`nameOfLiveLink`).
 
 The music in the Delify clip is licensed under CC BY 4.0, which asks for visible credit. The credit is part of the clip's data and shows next to its sound button. Do not remove it.
+
+## Music
+
+The page has its own song. It only plays for visitors who ask for it, with "Play with music" on the first screen, the red button of the remote, or the switch in the corner. Browsers do not let a page make sound because somebody scrolled. Nothing of it is downloaded before that, and then about 2 MB, starting with what is needed first.
+
+- `lib/music/score.ts` says what plays where. It has no sound in it, only rules: which loops belong to which moment of the story, how loud they are, and when one part gives way to the next.
+- `lib/music/player.ts` plays it. All loops run on one clock, 120 beats a minute, and follow the same four chords. A change waits for the next beat, so every part fits the one before.
+- `components/world/Music.tsx` has the buttons, and tells the player when a project is open or a clip has sound.
+
+The parts follow the picture. A melody plays while things are taken apart, and gets a bass and a beat. A chip tune plays inside the computer. When the projects fall onto the desk everything stops for a moment, and the whole band comes in as they land. Next to the facts it gets bigger, then quieter for reading. At the contact form it ends with one chord.
+
+With a project open, the music sounds as if it came from the next room. It stops completely while a clip's sound is on, and in a hidden tab.
+
+The files are in `public/media/music`. A loop's file holds a quarter of a second more on both sides (`MARGIN`), because MP3 blurs the edges. To change a loop, keep its length, its speed and its chords.
 
 ## Admin
 
@@ -128,4 +142,4 @@ bun run test:e2e
 bun audit
 ```
 
-The browser tests open the site and the admin at several sizes, open projects with the mouse and the keyboard, play a clip with sound, check the page without 3D and without JavaScript, and publish into a throwaway copy of the content (`ADMIN_CONTENT_DIR`). They never send email or reach GitHub.
+The browser tests open the site and the admin at several sizes, open projects with the mouse and the keyboard, play a clip with sound, listen to the music, check the page without 3D and without JavaScript, and publish into a throwaway copy of the content (`ADMIN_CONTENT_DIR`). They never send email or reach GitHub.

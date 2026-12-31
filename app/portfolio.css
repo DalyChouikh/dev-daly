@@ -210,6 +210,50 @@ html:has(.site) {
   color: var(--paper);
 }
 
+/* The nav leaves this corner to the music switch, which stays there on the whole page. */
+.world-header nav {
+  margin-right: 56px;
+}
+
+.speaker {
+  width: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+.speaker-box {
+  fill: currentColor;
+}
+
+.site .music-switch {
+  position: fixed;
+  top: 20px;
+  right: clamp(16px, 3vw, 40px);
+  z-index: 20;
+  justify-content: center;
+  width: 46px;
+  padding: 0;
+  border-radius: 50%;
+
+  /* Until somebody asks for music, the button belongs to the story and does not lie over the facts. */
+  &[data-state="untouched"] {
+    position: absolute;
+  }
+
+  &[data-state="on"] {
+    background: var(--yellow);
+  }
+}
+
+.site .music-invitation {
+  gap: 10px;
+  margin-top: 18px;
+  pointer-events: auto;
+}
+
 .caption {
   --above: 12vh;
 
@@ -492,7 +536,8 @@ html:has(.site) {
 .site .panel-close {
   position: absolute;
   top: 20px;
-  right: clamp(16px, 2.6vw, 44px);
+  /* Next to the music switch. */
+  right: calc(clamp(16px, 3vw, 40px) + 56px);
 }
 
 .panel h2 {
@@ -1020,7 +1065,28 @@ html:has(.site) {
   margin-top: 28px;
 }
 
-/* Short phones: the words under the desk make room for the names on it. */
+/* Short phones: the first words make room for the remote. */
+@media (max-height: 700px) and (max-aspect-ratio: 85/100) {
+  .site .world .caption[data-scene="intro"] {
+    --above: 2.5vh;
+
+    & .caption-text {
+      font-size: 18px;
+    }
+
+    & .caption-signature {
+      margin-top: 6px !important;
+      font-size: 15px;
+    }
+
+    & .music-invitation {
+      min-height: 42px;
+      margin-top: 10px;
+    }
+  }
+}
+
+/* Shorter still: the words under the desk make room for the names on it. */
 @media (max-height: 620px) and (max-aspect-ratio: 85/100) {
   .site .caption[data-scene="room"] {
     --above: 10px;
@@ -1079,6 +1145,16 @@ html:has(.site) {
   .world-stage .button {
     min-height: 40px;
     font-size: 16px;
+  }
+
+  .site .music-switch {
+    top: 10px;
+    width: 40px;
+  }
+
+  /* No room for a second button. The one in the corner does the same. */
+  .site .music-invitation {
+    display: none;
   }
 
   .caption-title {

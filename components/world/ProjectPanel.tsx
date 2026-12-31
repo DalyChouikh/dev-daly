@@ -9,6 +9,9 @@ interface ProjectPanelProps {
   project: RoomProject | null;
   onClose: () => void;
   onNext: () => void;
+  /** Passed on to the clips, see ClipPlayer. */
+  mayStartLoud: boolean;
+  onClipSound: (sounding: boolean) => void;
 }
 
 /** Two phone screens stand side by side. Otherwise the second clip is a smaller extra. */
@@ -18,7 +21,7 @@ function clipLayout(clips: readonly RoomClip[]): "single" | "pair" | "extra" {
 }
 
 /** Details of the opened project. It keeps the last project while it slides away. */
-export function ProjectPanel({ project, onClose, onNext }: ProjectPanelProps) {
+export function ProjectPanel({ project, onClose, onNext, mayStartLoud, onClipSound }: ProjectPanelProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const [shown, setShown] = useState(project);
@@ -66,7 +69,7 @@ export function ProjectPanel({ project, onClose, onNext }: ProjectPanelProps) {
             </button>
           </div>
           <div className="panel-clips" data-layout={clipLayout(shown.room.clips)}>
-            {isOpen ? shown.room.clips.map((clip) => <ClipPlayer key={clip.src} clip={clip} />) : null}
+            {isOpen ? shown.room.clips.map((clip) => <ClipPlayer key={clip.src} clip={clip} mayStartLoud={mayStartLoud} onSound={onClipSound} />) : null}
           </div>
           <p className="panel-stack">Made with {listInWords(shown.madeWith)}</p>
         </>

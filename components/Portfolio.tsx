@@ -21,7 +21,7 @@ export function Portfolio({ content }: { content: Content }) {
         Skip to experience
       </a>
       <noscript>
-        <style>{".world-canvas,.world-tags,.world-stop,.panel,.caption:not([data-scene=intro]){display:none!important}.world{height:auto!important}.room-list{position:static!important;clip-path:none!important;width:auto!important;height:auto!important}"}</style>
+        <style>{".world-canvas,.world-tags,.world-stop,.panel,.music-invitation,.music-switch,.caption:not([data-scene=intro]){display:none!important}.world{height:auto!important}.room-list{position:static!important;clip-path:none!important;width:auto!important;height:auto!important}"}</style>
       </noscript>
       <World story={story} projects={roomProjects} profile={profile}>
         <RoomList projects={roomProjects} />

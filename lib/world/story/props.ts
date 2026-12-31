@@ -32,13 +32,23 @@ export interface PropsFrame {
 export interface StoryProps {
   roots: THREE.Group[];
   update: (frame: PropsFrame) => void;
+  /** Whether a point, given in device coordinates (-1 to 1), is on the remote's red button. */
+  isOnPower: (pointer: THREE.Vector2, camera: THREE.Camera) => boolean;
+  /** Pushes the red button down once. */
+  pressPower: () => void;
 }
+
+/** How deep the red button goes, and how many seconds it takes to come back. */
+const PRESS = { depth: 0.09, seconds: 0.32 };
 
 export function createStoryProps(): StoryProps {
   const remote = createRemote();
   const phone = createOldPhone();
   const tower = createTower();
   const start = new THREE.Vector3();
+  const raycaster = new THREE.Raycaster();
+  /** Milliseconds, by the clock of performance.now(). */
+  let pressedAt = Number.NEGATIVE_INFINITY;
 
   /** Drops in from above, floats, then leaves to the left. */
   const float = ({ root }: Gadget, { time, tilt }: PropsFrame, x: number, height: number, turn: number, arriving: number, leaving: number) => {
@@ -59,6 +69,7 @@ export function createStoryProps(): StoryProps {
     remote.root.rotation.z += mix(-0.2, 0.1, aside);
     remote.root.scale.setScalar(mix(portrait ? hero.scale : 1, portrait ? 0.6 : 0.94, aside) * (portrait ? 0.72 : 1));
     remote.open(between(now, 0.75, 1.95));
+    remote.power.position.z = -PRESS.depth * Math.sin(clamp((performance.now() - pressedAt) / 1000 / PRESS.seconds) * Math.PI);
   };
 
   const updatePhone = (frame: PropsFrame) => {
@@ -91,6 +102,14 @@ export function createStoryProps(): StoryProps {
       updateRemote(frame);
       updatePhone(frame);
       updateTower(frame);
+    },
+    isOnPower(pointer, camera) {
+      if (!remote.root.visible) return false;
+      raycaster.setFromCamera(pointer, camera);
+      return raycaster.intersectObject(remote.powerArea, false).length > 0;
+    },
+    pressPower() {
+      pressedAt = performance.now();
     },
   };
 }
